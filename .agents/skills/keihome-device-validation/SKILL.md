@@ -8,6 +8,9 @@ description: Validate KeiHome on an authorized Android device. Use for in-place 
 Confirm the requested serial, form factor, installed builds, and validation scope
 before sending device commands. Use an explicit serial for each operation. Check
 live identities against historical evidence before reusing a fixture or receipt.
+For read-only diagnostics, use [device-inspect.py](../../../scripts/device-inspect.py)
+for bounded status and log snapshots. Pass `--serial` before the subcommand for
+targeted inspection.
 
 ## Choose the checks
 
@@ -18,11 +21,16 @@ live identities against historical evidence before reusing a fixture or receipt.
   interaction fixtures from the [Pad guide](../../../docs/pad-adaptive-ui.md).
 - **APK deployment and API 102.** For the managed HyperOS Phone and Pad AVDs, consult
   [the deployment script](../../../scripts/deploy-hyperos-avd.py) and its
-  `--help`. Use the readiness checks in [testing.md](../../../docs/testing.md).
-  Record the installed APK identity and per-target reload receipts, including
-  failed or unknown targets. Report the observed population. If packaged native
-  bytes change, verify the native load separately using the
+  `--help`. Pass the authorized serial explicitly and save `--evidence` with the
+  task artifacts. Follow the readiness checks in [testing.md](../../../docs/testing.md).
+  Record the installed APK identity and use `all-target-reloads.json` to report
+  observed outcomes and coverage gaps. If packaged native bytes change, verify
+  the native load separately using the
   [launcher matrix](../../../docs/launcher-native-matrix.md).
+- **Launcher cold boot.** For a framework candidate boot test, follow the
+  [cold-boot acceptance procedure](../../../docs/testing.md#lsposed-cold-boot-on-the-native-hyperos-launcher).
+  Collect stable foreground HOME, boot crash buffer, and native load evidence
+  for the live launcher PID from the same boot.
 - **Icon packs and Monet.** Follow the [rendering contracts](../../../docs/icon-rendering-contracts.md).
   For a reported import or visual issue, start with the exact source pack and
   reproduce through the normal UI. Verify the applied theme and visible
@@ -41,7 +49,8 @@ or rotation, capture the relevant starting state. Restore and verify that state
 after the test, including after failure. Retain the original reporter fixtures
 and the APK, mapping, and receipts needed to identify the tested build.
 
-Use an in-place update for a compatible candidate. For installation-only work,
+Use an in-place update with an increasing `versionCode` and compatible signing.
+For installation-only work,
 limit checks to the candidate identity and installation result. Keep UI actions,
 runtime checks, and device lifecycle operations within the requested scope.
 
