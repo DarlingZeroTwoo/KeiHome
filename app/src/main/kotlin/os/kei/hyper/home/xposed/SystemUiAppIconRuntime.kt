@@ -90,7 +90,11 @@ internal class SystemUiAppIconRuntime(
    * Main thread, like the framework's own theme-change check: ThemeZipFile readers are not
    * synchronized with its reopen, and SystemUI reads native icons on this thread.
    */
+  // Directory events and concurrent readers can observe several intermediate archives.
+  // Use one fixed window, never postpone a pending refresh when more events arrive.
+  private val nativeQueued = AtomicBoolean()
   private val refreshNative = Runnable {
+    nativeQueued.set(false)
     if (stopped || !lifecycle.enter()) return@Runnable
     try {
       val epoch = pendingNativeRefreshEpoch.get()
@@ -131,7 +135,9 @@ internal class SystemUiAppIconRuntime(
       systemPaletteEvents = true, refreshOnMinute = true, notifyOnMiss = true, watchThemeArchive = true,
       beforeAppearanceReload = {
         sharedStore?.let { pendingNativeRefreshEpoch.set(it.revision.get()) }
-        replayGate.post(refreshNative)
+        if (nativeQueued.compareAndSet(false, true) && !replayGate.postDelayed(refreshNative, 128L)) {
+          nativeQueued.set(false)
+        }
       },
       sharedStore = sharedStore,
       onReady = { queueReplay(refreshRows = false) })
@@ -204,7 +210,7 @@ internal class SystemUiAppIconRuntime(
         val rebind = row.getDeclaredMethod("reInflateViews")
         check(!Modifier.isStatic(rebind.modifiers) && rebind.returnType == Void.TYPE)
         SystemUiNotificationRowReplay(row.asSubclass(android.view.View::class.java), rebind,
-          currentUser, { cache?.isSettled() == true })
+          currentUser, { cache?.isSettled() == true }, { queueReplay() })
       }
       cachedProfile.customMethod?.let { custom -> replace(custom, "$HOOK_ID.native-custom-header.v1") { chain ->
         val result = chain.proceed()
@@ -668,6 +674,7 @@ internal class SystemUiAppIconRuntime(
       }
       return
     }
+    if (bound.usedSnapshot && (view.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap === bitmap) return
     bound.usedSnapshot = true
     write { view.setImageBitmap(bitmap) }
     logOnce(appliedLogged, "Published notification icon snapshot applied")
