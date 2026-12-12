@@ -288,3 +288,28 @@ can replace descriptor.icon, clear preloadedIcon and tint its own glyph.
   modules enabled. Check light and dark status bars, shade, temperature
   updates and theme changes. Simulated descriptor replacement on pandora
   covers the ownership contract only.
+
+### Existing notifications after custom icon changes
+
+KeiHome saves local selections first. Reapply the active pack to publish them
+to all consumers together. Saving several choices must not trigger a full
+theme export and launcher refresh per choice. Keep the pending update visible
+and explain the publication step after a successful save or removal.
+
+On SystemUI, a pending notification row can be detached when the last
+snapshot finishes. Register one attach listener for that row and enqueue a
+normal replay on return. Drop it on reassignment, eviction and retirement.
+Keep the existing 64-row bound. Coalesce native cache refreshes in a fixed
+128 ms window without delaying direct bitmap readiness, and skip writing a
+bitmap still displayed by the same binding. Never use a repeating timer to
+poll the theme file. Only interrupt active loading batches on shutdown.
+Observer registration and cleanup must be allowed to finish.
+
+Pandora OS4.0.10.0 / Home 1029, Hyper dynamic pack, dark mode, HyperPods-X
+notification ID 10. The pre-change b1212 and candidate b1214 both showed
+the custom green shield and reverted to the headset after publication.
+Native cache refresh calls for add/remove were 11/4 and 3/3 respectively.
+These are single-run observations, not frame-time or battery measurements.
+The producer also updates its own notification. Use the detached-row device
+test to isolate the no-repost path. On this ROM keep KeiHome foreground
+during the long timeout test so the process freezer does not suspend JUnit.
