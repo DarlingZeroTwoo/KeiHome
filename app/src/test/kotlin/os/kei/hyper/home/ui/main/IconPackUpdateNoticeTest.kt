@@ -8,6 +8,24 @@ import os.kei.hyper.home.data.effectiveFor
 import os.kei.hyper.home.iconpack.*
 
 class IconPackUpdateNoticeTest {
+  @Test fun nativeRevisionInvalidatesOnlyTheGeneratedComponent() {
+    val id = "a".repeat(64)
+    val record = StoredIconPack(id, "sample.mtz", 1, IconPackFormat.MIUI_MTZ,
+      java.io.File("original.zip"), java.io.File("icons"), 1, "b".repeat(64))
+    val previous = pack.copy(id = id, format = record.format, source = IconPackSource.Imported(record))
+    val updated = previous.copy(nativeRenderRevision = "mixed-layer-mask-1")
+    val fallback = SystemIconFallback.DEFAULT
+    fun built(input: IconPackDescriptor) =
+      IconBuildInventory.sourceIdentity(input.copy(id = fallback.sourceId(id)))
+    assertEquals(previous.source, updated.source)
+    assertTrue(IconBuildInventory.matchesSourceIdentity(built(previous), previous, fallback))
+    assertFalse(IconBuildInventory.matchesSourceIdentity(built(previous), updated, fallback))
+    assertTrue(IconBuildInventory.matchesSourceIdentity(built(updated), updated, fallback))
+    assertFalse(iconPackSourceUpdated(updated, source.copy(buildSource = built(previous)), fallback))
+    assertTrue(iconPackNeedsUpdate(updated, source.copy(buildSource = built(previous)),
+      listOf(target), fallback, emptySet()))
+  }
+
   @Test fun installedApkVersionOrTimestampChangeTriggersSourceUpdatedAndUpdateNeeded() {
     val fallback = SystemIconFallback.DEFAULT
     val built = IconBuildInventory.sourceIdentity(pack.copy(id = fallback.sourceId(pack.id)))

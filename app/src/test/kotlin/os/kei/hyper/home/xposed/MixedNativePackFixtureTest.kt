@@ -12,6 +12,7 @@ import os.kei.hyper.home.iconpack.IconPackArchive
 import os.kei.hyper.home.iconpack.IconPackArtwork
 import os.kei.hyper.home.iconpack.IconPackFormat
 import os.kei.hyper.home.iconpack.IconPackStore
+import os.kei.hyper.home.iconpack.IconPackValidationCache
 import os.kei.hyper.home.iconpack.NativeIconShapeConfig
 
 class MixedNativePackFixtureTest {
@@ -29,6 +30,12 @@ class MixedNativePackFixtureTest {
       assertEquals(2480, index.entries.size)
       assertEquals(2479, index.entries.count { (it.light as? IconPackArtwork.Archive)?.nativeLayers == true })
       val pack = file.inputStream().use { store.import(it, file.name).record }
+      val receipts = temp.newFolder()
+      val cold = IconPackValidationCache(receipts).inspect(pack, 37)
+      val warm = IconPackValidationCache(receipts).inspect(pack, 37)
+      assertTrue(warm.reusedValidation)
+      assertEquals("mixed-layer-mask-1", cold.index.nativeRenderRevision)
+      assertEquals(cold.index.nativeRenderRevision, warm.index.nativeRenderRevision)
       val icons = pack.iconsFile ?: pack.originalFile
       LocalNativeIconValidator.validate(icons)
       ZipFile(icons).use { zip ->
