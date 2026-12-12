@@ -7,6 +7,8 @@ internal data class LauncherBuildVersions(
   val hyperTheme: String? = null,
   val hyperOs: String? = null,
   val rustMamlSdk: String? = null,
+  val launcherRevision: String? = null,
+  val uiRevision: String? = null,
 ) {
   companion object {
     private val version = Regex("[0-9][A-Za-z0-9.+_-]{0,79}")
@@ -16,7 +18,14 @@ internal data class LauncherBuildVersions(
       ZipFile(path).use { zip ->
         val flutter = zip.asset("flutter-version.txt", 128)?.trim()?.takeIf(version::matches)
         val locked = zip.asset("pubspec.lock.txt", 256 * 1024)?.let(::parseLock).orEmpty()
-        LauncherBuildVersions(flutter, locked["hyper_theme"], locked["hyperos"], locked["rust_maml_sdk"])
+        val info = zip.asset("build_info.txt", 4096)?.lines().orEmpty()
+        fun revision(component: String): String? {
+          val prefix = "$component current commit hash: "
+          return info.singleOrNull { it.startsWith(prefix) }?.removePrefix(prefix)?.trim()
+            ?.takeIf { it.matches(Regex("[0-9a-fA-F]{40}")) }?.take(8)
+        }
+        LauncherBuildVersions(flutter, locked["hyper_theme"], locked["hyperos"], locked["rust_maml_sdk"],
+          revision("HyperLauncher"), revision("HyperLauncherUI"))
       }
     }.getOrDefault(LauncherBuildVersions())
 

@@ -402,6 +402,8 @@ private fun AboutDetails(deviceEnvironment: AboutDeviceDetails? = null) {
       )
     }
     with(details.launcherBuild) {
+      AboutVersionRow(R.string.about_launcher_revision, launcherRevision)
+      AboutVersionRow(R.string.about_launcher_ui_revision, uiRevision)
       AboutVersionRow(R.string.polish_about_flutter, flutter)
       AboutVersionRow(R.string.polish_about_hyper_theme, hyperTheme)
       AboutVersionRow(R.string.polish_about_hyperos, hyperOs)

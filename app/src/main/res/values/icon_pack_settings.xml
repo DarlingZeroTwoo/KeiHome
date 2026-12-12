@@ -33,6 +33,8 @@
   <string name="polish_about_device">Device</string>
   <string name="polish_about_system">System version</string>
   <string name="polish_about_launcher">System launcher</string>
+  <string name="about_launcher_revision">HyperLauncher revision</string>
+  <string name="about_launcher_ui_revision">HyperLauncherUI revision</string>
   <string name="polish_about_rust">Rust runtime</string>
   <string name="polish_about_flutter">Launcher Flutter</string>
   <string name="polish_about_hyper_theme">Launcher hyper_theme</string>

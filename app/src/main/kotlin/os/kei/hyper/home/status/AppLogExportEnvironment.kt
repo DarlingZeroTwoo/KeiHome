@@ -23,6 +23,8 @@ internal data class AppLogExportEnvironment(
   val flutterVersion: String? = null,
   val hyperTheme: String? = null,
   val hyperOs: String? = null,
+  val launcherRevision: String? = null,
+  val uiRevision: String? = null,
   val rustMamlSdk: String? = null,
 ) {
   fun render(collectedAt: Long, timeZone: TimeZone = TimeZone.getDefault()): String = buildString {
@@ -52,6 +54,8 @@ internal data class AppLogExportEnvironment(
     field("module.versionCode", moduleVersionCode.toString())
     rustVersion?.takeIf(String::isNotBlank)?.let { field("launcher.runtime.rust", it) }
     flutterVersion?.takeIf(String::isNotBlank)?.let { field("launcher.runtime.flutter", it) }
+    launcherRevision?.let { field("launcher.revision", it) }
+    uiRevision?.let { field("launcher.uiRevision", it) }
     hyperTheme?.let { field("launcher.package.hyper_theme", it) }
     hyperOs?.let { field("launcher.package.hyperos", it) }
     rustMamlSdk?.let { field("launcher.package.rust_maml_sdk", it) }

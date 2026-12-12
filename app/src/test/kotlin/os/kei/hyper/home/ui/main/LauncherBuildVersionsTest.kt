@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LauncherBuildVersionsTest {
-  private fun read(lock: String?, flutter: String = "3.38.3-mi-1.17.31-beta1"): LauncherBuildVersions {
+  private fun read(lock: String?, flutter: String = "3.38.3-mi-1.17.31-beta1", info: String? = null): LauncherBuildVersions {
     val apk = File.createTempFile("launcher", ".apk")
     try {
       ZipOutputStream(apk.outputStream()).use { zip ->
@@ -17,12 +17,23 @@ class LauncherBuildVersionsTest {
           zip.closeEntry()
         }
         asset("flutter-version.txt", flutter)
+        if (info != null) asset("build_info.txt", info)
         if (lock != null) asset("pubspec.lock.txt", lock)
       }
       return LauncherBuildVersions.read(apk.path)
     } finally {
       apk.delete()
     }
+  }
+
+  @Test fun revisionsRequireIndependentUniqueFullHashes() {
+    val main = "HyperLauncher current commit hash: " + "1ef34ec0".repeat(5)
+    val ui = "HyperLauncherUI current commit hash: " + "6d3ede98".repeat(5)
+    val result = read(null, info = "$ui\r\n$main")
+    assertEquals("1ef34ec0", result.launcherRevision)
+    assertEquals("6d3ede98", result.uiRevision)
+    assertEquals(read(null), read(null, info = "$main\n$main\n$ui/extra"))
+    assertEquals(read(null), read(null, info = "$main\n" + "x".repeat(4096)))
   }
 
   @Test fun onlyDirectVersionsOfNamedPackagesAreExposed() {

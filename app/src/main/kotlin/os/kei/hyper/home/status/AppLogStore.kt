@@ -110,6 +110,8 @@ object AppLogStore {
       moduleVersionCode = BuildConfig.VERSION_CODE,
       rustVersion = details?.rustVersion,
       flutterVersion = details?.launcherBuild?.flutter,
+      launcherRevision = details?.launcherBuild?.launcherRevision,
+      uiRevision = details?.launcherBuild?.uiRevision,
       hyperTheme = details?.launcherBuild?.hyperTheme,
       hyperOs = details?.launcherBuild?.hyperOs,
       rustMamlSdk = details?.launcherBuild?.rustMamlSdk,
