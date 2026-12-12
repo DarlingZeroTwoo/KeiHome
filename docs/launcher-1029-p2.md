@@ -53,3 +53,31 @@ RemoteCompose 动态样本。仍需分别验证动态进度、移除及重新挂
 正式签名版 1.23.0+ge7efb53.b1187。覆盖安装、8 个观测目标热重载与 Java 核对通过。
 新桌面 PID 12195，握手 0x1f3ff，ZIP 共享与延迟释放初始化、命中日志均已观察。
 系统及 SystemUI 进程不变。录制后布局、主题、夜间模式和壁纸校验一致。
+
+## 12 月 13 日续测
+
+在带 pyelftools 和 Unicorn 的本地原生测试环境运行。去掉 --branches 可只检查静态调用图。
+分支测试仅适用于 1029；适配其他桌面时应先核对方法体、寄存器与字段。
+
+```sh
+python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inputs/launchers/1029/libapp.so
+```
+
+27 个角色、5 个反例、16 组 ARM64 分支场景通过。Unicorn 执行样本实际指令，
+用合成字段提供边界条件，遇到目标调用或返回即停止，没有运行 Flutter VM。
+
+- 编辑退出路径先标记再设置名称。异步更新路径先清除标记，再请求默认名称并注册回调。
+  两个场景从查询标记后的返回点开始。编辑过则提前返回，未编辑则到达写入调用。
+  这不能证明重启后集合会重建，不能据此允许自动覆盖用户名称。
+- 最近任务对 2 种代次、2 种持有状态、2 种整数表示分别执行 _owns 和
+  cancelTentative 的代次判断。只有当前代次且处于暂时隐藏状态才进入清理调用。
+- RemoteCompose 组合有无计时器与 ticker 未创建、已停止、活动中三种状态。
+  有待处理计时器时先到达取消入口。无计时器时分别到达创建前的分配点、重启入口、
+  直接返回。不要对活动 ticker 重复调用 start。MAML 单独检查 Overview 到调度暂停、
+  暂停全部、恢复候选和生命周期守卫的连接。
+
+真机复测沿用 b1187、桌面 PID 12195。next/gestures.mp4 与 next/events.log 显示
+第 3 代从 homeHoldState 进入并正常恢复；第 4 代快速切换后 appPaused 先释放，
+随后 recentsDispose 的 show 因持有权失效被跳过。录像可见回到首页，时钟从
+00:08 变为 00:09。pre.json 与 post.json 相同。没有声称真机命中 cancelTentative，
+也没有改动第三方模块、重命名用户文件夹或把 MAML 时钟当作 RemoteCompose 样本。
