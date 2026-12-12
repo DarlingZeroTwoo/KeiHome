@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+#include <initializer_list>
 #include "launcher_glass_material_profile.h"
 #include "arm64_aot_analyzer.h"
 
@@ -30,6 +31,155 @@ constexpr WordMask kBuild[] = {
     {0xaa1d03efu, 0xffffffffu},
     {0xa8c179fdu, 0xffffffffu},
     {0xd65f03c0u, 0xffffffffu},
+};
+constexpr WordMask kSplitClosure[] = {
+    {0xa9bf79fdu, 0xffffffffu},
+    {0xaa0f03fdu, 0xffffffffu},
+    {0xd10061efu, 0xffffffffu},
+    {0xf9400ba0u, 0xffffffffu},
+    {0xb8400001u, 0xffe00fffu},
+    {0x8b1c8021u, 0xffffffffu},
+    {0xf81f83a1u, 0xffffffffu},
+    {0xf9400340u, 0xffc003ffu},
+    {0xf9400000u, 0xffc003ffu},
+    {0x6b16001fu, 0xffffffffu},
+    {0x54000001u, 0xff00001fu},
+    {0xf9400340u, 0xffc003ffu},
+    {0xf9400000u, 0xffc003ffu},
+    {0xf9400370u, 0xffc003ffu},
+    {0x6b10001fu, 0xffffffffu},
+    {0x54000001u, 0xff00001fu},
+    {0xf9400362u, 0xffc003ffu},
+    {0x94000000u, 0xfc000000u},
+    {0x91400370u, 0xffc003ffu},
+    {0xf9400210u, 0xffc003ffu},
+    {0xf90001f0u, 0xffffffffu},
+    {0xf9400364u, 0xffc003ffu},
+    {0x94000000u, 0xfc000000u},
+    {0xaa0003e1u, 0xffffffffu},
+    {0x14000000u, 0xfc000000u},
+    {0xaa0003e1u, 0xffffffffu},
+    {0xf85f83a0u, 0xffffffffu},
+    {0xb8400022u, 0xffe00fffu},
+    {0x8b1c8042u, 0xffffffffu},
+    {0xaa0203e1u, 0xffffffffu},
+    {0x94000000u, 0xfc000000u},
+    {0xaa0003e1u, 0xffffffffu},
+    {0xf85f83a0u, 0xffffffffu},
+    {0xf81f03a1u, 0xffffffffu},
+    {0xb8400002u, 0xffe00fffu},
+    {0x8b1c8042u, 0xffffffffu},
+    {0xb8400043u, 0xffe00fffu},
+    {0x8b1c8063u, 0xffffffffu},
+    {0x6b16007fu, 0xffffffffu},
+    {0x54000000u, 0xff00001fu},
+    {0xb8400062u, 0xffe00fffu},
+    {0x8b1c8042u, 0xffffffffu},
+    {0x36200002u, 0xfff8001fu},
+    {0xf9400342u, 0xffc003ffu},
+    {0xf9400042u, 0xffc003ffu},
+    {0x6b16005fu, 0xffffffffu},
+    {0x54000001u, 0xff00001fu},
+    {0xf9400340u, 0xffc003ffu},
+    {0xf9400000u, 0xffc003ffu},
+    {0xf9400370u, 0xffc003ffu},
+    {0x6b10001fu, 0xffffffffu},
+    {0x54000001u, 0xff00001fu},
+    {0xf9400362u, 0xffc003ffu},
+    {0x94000000u, 0xfc000000u},
+    {0x91400370u, 0xffc003ffu},
+    {0xf9400210u, 0xffc003ffu},
+    {0xf90001f0u, 0xffffffffu},
+    {0xf9400364u, 0xffc003ffu},
+    {0x94000000u, 0xfc000000u},
+    {0xaa0003e1u, 0xffffffffu},
+    {0x14000000u, 0xfc000000u},
+    {0xaa0203e1u, 0xffffffffu},
+    {0x94000000u, 0xfc000000u},
+    {0x37200000u, 0xfff8001fu},
+    {0xf85f03a0u, 0xffffffffu},
+    {0x37200000u, 0xfff8001fu},
+    {0xf85f83a0u, 0xffffffffu},
+    {0xb8400001u, 0xffe00fffu},
+    {0x8b1c8021u, 0xffffffffu},
+    {0xb8400020u, 0xffe00fffu},
+    {0x8b1c8000u, 0xffffffffu},
+    {0xf9400370u, 0xffc003ffu},
+    {0x6b10001fu, 0xffffffffu},
+    {0x54000001u, 0xff00001fu},
+    {0x91400362u, 0xffc003ffu},
+    {0xf9400042u, 0xffc003ffu},
+    {0x94000000u, 0xfc000000u},
+    {0x14000000u, 0xfc000000u},
+    {0xf85f83a0u, 0xffffffffu},
+    {0xb8400001u, 0xffe00fffu},
+    {0x8b1c8021u, 0xffffffffu},
+    {0xb8400020u, 0xffe00fffu},
+    {0x8b1c8000u, 0xffffffffu},
+    {0xf9400370u, 0xffc003ffu},
+    {0x6b10001fu, 0xffffffffu},
+    {0x54000001u, 0xff00001fu},
+    {0x91400362u, 0xffc003ffu},
+    {0xf9400042u, 0xffc003ffu},
+    {0x94000000u, 0xfc000000u},
+    {0xaa0003e1u, 0xffffffffu},
+    {0x14000000u, 0xfc000000u},
+    {0xf85f03a0u, 0xffffffffu},
+    {0x14000000u, 0xfc000000u},
+    {0xaa0103e0u, 0xffffffffu},
+    {0x37200000u, 0xfff8001fu},
+    {0xf85f83a0u, 0xffffffffu},
+    {0xb8400001u, 0xffe00fffu},
+    {0x8b1c8021u, 0xffffffffu},
+    {0xb8400020u, 0xffe00fffu},
+    {0x8b1c8000u, 0xffffffffu},
+    {0xf9400370u, 0xffc003ffu},
+    {0x6b10001fu, 0xffffffffu},
+    {0x54000001u, 0xff00001fu},
+    {0x91400362u, 0xffc003ffu},
+    {0xf9400042u, 0xffc003ffu},
+    {0x94000000u, 0xfc000000u},
+    {0x14000000u, 0xfc000000u},
+    {0xf85f83a0u, 0xffffffffu},
+    {0xb8400001u, 0xffe00fffu},
+    {0x8b1c8021u, 0xffffffffu},
+    {0xb8400020u, 0xffe00fffu},
+    {0x8b1c8000u, 0xffffffffu},
+    {0xf9400370u, 0xffc003ffu},
+    {0x6b10001fu, 0xffffffffu},
+    {0x54000001u, 0xff00001fu},
+    {0x91400362u, 0xffc003ffu},
+    {0xf9400042u, 0xffc003ffu},
+    {0x94000000u, 0xfc000000u},
+    {0xaa0003e1u, 0xffffffffu},
+    {0xf85f83a0u, 0xffffffffu},
+    {0xf81f03a1u, 0xffffffffu},
+    {0xb8400002u, 0xffe00fffu},
+    {0x8b1c8042u, 0xffffffffu},
+    {0xb8400040u, 0xffe00fffu},
+    {0x8b1c8000u, 0xffffffffu},
+    {0x6b16001fu, 0xffffffffu},
+    {0x54000000u, 0xff00001fu},
+    {0xb8400002u, 0xffe00fffu},
+    {0x8b1c8042u, 0xffffffffu},
+    {0xf81f83a2u, 0xffffffffu},
+    {0x94000000u, 0xfc000000u},
+    {0xf85f03a1u, 0xffffffffu},
+    {0xb800f001u, 0xffffffffu},
+    {0x91400361u, 0xffc003ffu},
+    {0xf9400021u, 0xffc003ffu},
+    {0xb8013001u, 0xffffffffu},
+    {0x910082c1u, 0xffffffffu},
+    {0xb8017001u, 0xffffffffu},
+    {0x9100c2c1u, 0xffffffffu},
+    {0xb801f001u, 0xffffffffu},
+    {0xf85f83a1u, 0xffffffffu},
+    {0xb800b001u, 0xffffffffu},
+    {0xaa1d03efu, 0xffffffffu},
+    {0xa8c179fdu, 0xffffffffu},
+    {0xd65f03c0u, 0xffffffffu},
+    {0x94000000u, 0xfc000000u},
+    {0x94000000u, 0xfc000000u},
 };
 constexpr WordMask kClosure[] = {
     {0xa9bf79fdu, 0xffffffffu},
@@ -1176,7 +1326,7 @@ constexpr WordMask kNativeStyleConfigAllocator[] = {
     {0x360000c0u, 0xffffffffu},
     {0xf85ff009u, 0xffffffffu},
     {0xd34c7d29u, 0xffffffffu},
-    {0xf100013fu, 0xffc003ffu},
+    {0xf100013fu, 0xff8003ffu},
     {0x54000041u, 0xffffffffu},
     {0xd65f03c0u, 0xffffffffu},
     {0xf9400350u, 0xffc003ffu},
@@ -1474,6 +1624,13 @@ struct Reader {
     uint64_t Read(size_t at, unsigned bytes = 4) const {
         return kh::arm64::ReadBytes(im, at, bytes);
     }
+    // Only for the first word of a bounded, validated executable-range walk.
+    // All secondary reads and branch destinations still use the checked reader.
+    uint32_t ScanWord(size_t at) const {
+        uint32_t word;
+        memcpy(&word, im.base + at, sizeof(word));
+        return word;
+    }
     uint32_t W(size_t at) const { return uint32_t(Read(at)); }
     size_t Relative(size_t at, unsigned bits, unsigned shift) const {
         return kh::arm64::DecodeRelative(im, at, bits, shift);
@@ -1500,6 +1657,40 @@ bool ClosureFlow(const Reader& r, size_t at, LauncherGlassMaterialProfile* p) {
     // WordMask has two words; machine bytes are half sizeof(pattern).
     p->build = at - sizeof(kBuild) / 2;
     p->closure = at;
+    if (r.Match(at, kSplitClosure)) {
+        p->valueCall = at + 0x78;
+        p->valueOriginal = r.Call(p->valueCall);
+        p->valueReturnPc = at + 0x7c;
+        p->controllerSlot = Slot(r.W(at + 0x20));
+        p->wallpaperRxField = Field(r.W(at + 0x6c));
+        p->branch = at + 0x104;
+        p->sharedBranch = at + 0x178;
+        p->branchWord = r.W(p->branch);
+        p->sharedBranchWord = r.W(p->sharedBranch);
+        p->boolBit = 4;
+        p->darkTarget = p->branch + 4;
+        p->lightTarget = r.Relative(p->branch,14,5);
+        p->sharedLightTarget = r.Relative(p->sharedBranch,14,5);
+        p->nativeJoin = at + 0x1dc;
+        p->capturedStateField = Field(r.W(at + 0x10c));
+        p->darkCacheField = Field(r.W(at + 0x114));
+        p->lightCacheField = Field(r.W(at + 0x144));
+        const size_t init = r.Call(at+0x130);
+        if (!p->valueOriginal || !p->controllerSlot || p->wallpaperRxField <= 0 ||
+            r.Relative(at+0x134,26,0)!=at+0x164 || r.Relative(at+0x1a8,26,0)!=at+0x1d8 ||
+            r.W(at+0x1c)!=0xf9403f40u || r.W(at+0x2c)!=r.W(at+0x1c) ||
+            r.Relative(at+0xfc,14,5)!=at+0x16c || r.Relative(at+0x170,26,0)!=at+0x178 ||
+            p->lightTarget!=at+0x138 || p->sharedLightTarget!=at+0x1ac ||
+            r.Relative(at+0x168,26,0)!=p->nativeJoin || !init ||
+            p->capturedStateField!=0xf || p->darkCacheField!=0x1f || p->lightCacheField!=0x23 ||
+            Field(r.W(at+0x188))!=0x17 || Field(r.W(at+0x1b8))!=0x1b) return false;
+        for (size_t arm : {0x108u,0x138u,0x17cu,0x1acu}) {
+            if (Field(r.W(at+arm+4))!=p->capturedStateField ||
+                r.W(at+arm+20)!=r.W(at+0x34) || r.Call(at+arm+40)!=init ||
+                r.Relative(at+arm+28,19,5)!=at+(arm+0x2c)) return false;
+        }
+        return true;
+    }
     p->valueCall = at + 0x64;
     p->valueOriginal = r.Call(p->valueCall);
     p->valueReturnPc = p->branch = p->valueCall + 4;
@@ -1542,15 +1733,15 @@ bool ControllerSources(const Reader& r, const LauncherLabelProfile& labels,
     const uint32_t sentinelLoad = r.W(labels.config + 0x24);
     if (r.W(at) != tableLoad || r.W(at + 0x10) != tableLoad ||
             r.W(at + 0x18) != sentinelLoad ||
-            r.W(p->closure + 0x80) != sentinelLoad ||
-            r.W(p->closure + 0xb4) != sentinelLoad ||
+            r.W(p->closure + (p->sharedBranch ? 0x11c : 0x80)) != sentinelLoad ||
+            r.W(p->closure + (p->sharedBranch ? 0x14c : 0xb4)) != sentinelLoad ||
             !find || find != r.Call(labels.config + 0x48) ||
             Slot(r.W(at + 0x14)) != Slot(r.W(labels.config + 0x20))) return false;
     for (size_t i = 0; i < r.im.range_count; ++i) {
         const auto& range = r.im.ranges[i];
         if (!range.executable || range.end - range.begin < sizeof(kCache) / 2) continue;
         for (size_t pc = range.begin; pc <= range.end - sizeof(kCache) / 2; pc += 4) {
-            if ((r.W(pc) & kCache[0].mask) != kCache[0].word || !r.Match(pc, kCache) ||
+            if ((r.ScanWord(pc) & kCache[0].mask) != kCache[0].word || !r.Match(pc, kCache) ||
                     PoolSlot(r, pc + 0x2c, pc + 0x30) != type ||
                     r.Call(pc + 0x3c) != find) continue;
             if (r.W(pc) != tableLoad || r.W(pc + 0x10) != tableLoad ||
@@ -1641,7 +1832,7 @@ bool StreamState(const Reader& r, LauncherGlassMaterialProfile* p) {
         const auto& range = r.im.ranges[i];
         if (!range.executable || range.end - range.begin < sizeof(kStreamClose) / 2) continue;
         for (size_t at = range.begin; at <= range.end - sizeof(kStreamClose) / 2; at += 4) {
-            if (r.W(at) != kStreamClose[0].word || !r.Match(at, kStreamClose)) continue;
+            if (r.ScanWord(at) != kStreamClose[0].word || !r.Match(at, kStreamClose)) continue;
             const size_t done = r.Call(at + 0x14);
             if (!done || !r.Match(done, kNotifyDone) ||
                     Field(r.W(at + 0x1c)) != int(p->subjectListenersField) ||
@@ -1782,7 +1973,7 @@ bool StackMaps(const Reader& r, LauncherGlassMaterialProfile* p) {
         eventBits |= uint64_t{1} << slot;
     }
     p->instructionsTable = table;
-    return StackPoint(r, table, total, code, p->closure, p->branch, 3, 1, &p->branchMap) &&
+    return StackPoint(r, table, total, code, p->closure, p->valueReturnPc, 3, 1, &p->branchMap) &&
             StackPoint(r, table, total, code, p->event, p->returnPc,
                 spills, eventBits, &p->eventMap) &&
             StackPoint(r, table, total, code, p->rx.refresh, p->rx.refresh + 0x1c,
@@ -1812,7 +2003,7 @@ bool ResolveLauncherGlassMaterial(const IconHighlightImage& image,
         const auto& range = image.ranges[i];
         if (!range.executable || range.end - range.begin < sizeof(kClosure) / 2) continue;
         for (size_t at = range.begin; at <= range.end - sizeof(kClosure) / 2; at += 4) {
-            if (r.W(at) != kClosure[0].word || !r.Match(at, kClosure)) continue;
+            if (r.ScanWord(at) != kClosure[0].word || (!r.Match(at, kClosure) && !r.Match(at, kSplitClosure))) continue;
             LauncherGlassMaterialProfile candidate = p;
             if (!ClosureFlow(r, at, &candidate) || candidate.valueOriginal != labels.value) continue;
             if (++closures != 1) return Reject(why, "ambiguous material closure source");
@@ -1826,7 +2017,7 @@ bool ResolveLauncherGlassMaterial(const IconHighlightImage& image,
         const auto& range = image.ranges[i];
         if (!range.executable) continue;
         for (size_t at = range.begin; at + 4 <= range.end; at += 4) {
-            if (r.W(at) != kSetterOld[0].word) continue;
+            if (r.ScanWord(at) != kSetterOld[0].word) continue;
             const bool old = r.Match(at, kSetterOld), modern = r.Match(at, kSetterNew);
             if ((!old && !modern) || !Setter(r, at, old, p)) continue;
             if (++setters != 1) return Reject(why, "ambiguous native wallpaper setter");
@@ -1963,7 +2154,7 @@ bool DefaultColorsChoose(const Reader& r, size_t at,
         const auto& range = r.im.ranges[i];
         if (!range.executable || range.end - range.begin < 4) continue;
         for (size_t pc = range.begin; pc <= range.end - 4; pc += 4) {
-            if (pc < 0x48 || r.Call(pc) != at) continue;
+            if (pc < 0x48 || (r.ScanWord(pc) >> 26) != 0x25 || r.Call(pc) != at) continue;
             const size_t start = pc - 0x48;
             if (r.Match(start, kExtraFolderDarkConfig)) {
                 dark = start;
@@ -1985,7 +2176,7 @@ bool DefaultColorsChoose(const Reader& r, size_t at,
     const uint32_t tag = ((r.W(allocator) >> 5) & 65535u) |
             (((r.W(allocator + 4) >> 5) & 65535u) << 16);
     if ((tag & 4095u) != 0x31cu ||
-            (tag >> 12) != ((r.W(allocator + 0x18) >> 10) & 4095u))
+            (tag >> 12) != (((r.W(allocator + 0x18) >> 10) & 4095u) << ((r.W(allocator + 0x18) & (1u<<22)) ? 12 : 0)))
         return false;
     LauncherGlassMaterialChooseSite p{};
     p.kind = kLauncherGlassMaterialFolderDefaultColors;
@@ -2018,7 +2209,7 @@ bool ResolveLauncherGlassSearchCapsule(const IconHighlightImage& image,
     *out = {};
     if (!ValidateArm64DartImage(image)) return Reject(why, "invalid search AOT image");
     Reader r{image};
-    if (!material.closure || !r.Match(material.closure, kClosure))
+    if (!material.closure || !(material.sharedBranch ? r.Match(material.closure, kSplitClosure) : r.Match(material.closure, kClosure)))
         return Reject(why, "material source changed before search admission");
     unsigned count = 0;
     LauncherGlassMaterialChooseSite candidate{};
@@ -2026,7 +2217,7 @@ bool ResolveLauncherGlassSearchCapsule(const IconHighlightImage& image,
         const auto& range = image.ranges[i];
         if (!range.executable || range.end - range.begin < 4) continue;
         for (size_t at = range.begin; at <= range.end - 4; at += 4) {
-            if ((r.W(at) & kExtraSearchCapsule[0].mask) != kExtraSearchCapsule[0].word ||
+            if ((r.ScanWord(at) & kExtraSearchCapsule[0].mask) != kExtraSearchCapsule[0].word ||
                     !SearchCapsuleMatches(r, at)) continue;
             LauncherGlassMaterialChooseSite site{};
             if (!ExtraChoose(r, material, at, kLauncherGlassMaterialSearchCapsule,
@@ -2056,13 +2247,13 @@ bool ResolveLauncherGlassMaterialChooseSites(const IconHighlightImage& image,
     memset(out, 0, sizeof(*out));
     if (!ValidateArm64DartImage(image)) return Reject(why, "invalid optional material AOT image");
     Reader r{image};
-    if (!r.Match(material.build, kBuild) || !r.Match(material.closure, kClosure) ||
-            material.branch != material.closure + 0x68 ||
+    if (!r.Match(material.build, kBuild) || !(material.sharedBranch ? r.Match(material.closure, kSplitClosure) : r.Match(material.closure, kClosure)) ||
+            material.branch != material.closure + (material.sharedBranch ? 0x104 : 0x68) ||
             material.branchWord != r.W(material.branch) ||
-            material.valueCall != material.branch - 4 ||
+            material.valueCall != material.closure + (material.sharedBranch ? 0x78 : 0x64) ||
             material.valueOriginal != r.Call(material.valueCall) ||
             material.controllerSlot != Slot(r.W(material.closure + 0x20)) ||
-            material.wallpaperRxField != Field(r.W(material.closure + 0x5c)))
+            material.wallpaperRxField != Field(r.W(material.closure + (material.sharedBranch ? 0x6c : 0x5c))))
         return Reject(why, "optional sites require pristine admitted Dock source");
     LauncherGlassMaterialChooseSites p{};
     unsigned counts[3]{};
@@ -2071,7 +2262,7 @@ bool ResolveLauncherGlassMaterialChooseSites(const IconHighlightImage& image,
         const auto& range = image.ranges[i];
         if (!range.executable || range.end - range.begin < 4) continue;
         for (size_t at = range.begin; at <= range.end - 4; at += 4) {
-            if (r.W(at) == kExtraFolderDefaultColors[0].word &&
+            if (r.ScanWord(at) == kExtraFolderDefaultColors[0].word &&
                     r.Match(at, kExtraFolderDefaultColors)) {
                 LauncherGlassMaterialChooseSite candidate{};
                 bool ambiguous = false;
@@ -2150,7 +2341,7 @@ bool ResolveLauncherGlassMaterialFolderRefresh(const IconHighlightImage& image,
         const auto& range = image.ranges[i];
         if (!range.executable || range.end - range.begin < 12) continue;
         for (size_t pc = range.begin; pc <= range.end - 12; pc += 4) {
-            if (r.W(pc) != 0xa9bf79fdu || r.W(pc + 4) != 0xaa0f03fdu) continue;
+            if (r.ScanWord(pc) != 0xa9bf79fdu || r.W(pc + 4) != 0xaa0f03fdu) continue;
             if (r.W(pc + 8) == kNativeStyleFolderInit[2].word &&
                     r.Match(pc, kNativeStyleFolderInit) &&
                     (r.Match(r.Call(pc + 0x9c), kNativeStyleChild) ||
@@ -2237,7 +2428,7 @@ bool ResolveLauncherGlassMaterialFolderRefresh(const IconHighlightImage& image,
         const auto& range = image.ranges[i];
         if (!range.executable || range.end - range.begin < 4) continue;
         for (size_t pc = range.begin; pc <= range.end - 4; pc += 4) {
-            if (r.Call(pc) == p.buildChild) {
+            if ((r.ScanWord(pc) >> 26) == 0x25 && r.Call(pc) == p.buildChild) {
                 if (pc != init + 0x9c && pc != p.rebuildCallback + 0x50)
                     return Reject(why, "unexpected native cached child caller");
                 ++childCallers;
