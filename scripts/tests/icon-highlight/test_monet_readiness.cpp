@@ -118,7 +118,7 @@ bool ResolveLauncherLabelState(const IconHighlightImage&, LauncherLabelProfile*,
     return false;
 }
 bool ResolveDockGlassRefresh(const IconHighlightImage&, const LauncherLabelProfile&,
-        DockGlassRefreshProfile*, const char** why) {
+        DockGlassRefreshProfile*, const char** why, const Arm64DartEntryIndex*) {
     if (why) *why = "stubbed in readiness test";
     return false;
 }

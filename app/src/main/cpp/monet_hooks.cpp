@@ -127,7 +127,7 @@ bool InstallMonetHooksAtLibraryLoad(void* handle) {
         DockGlassRefreshProfile refresh{};
         const char* why = nullptr;
         if (ResolveLauncherLabelState(image, &state, &why, &index) &&
-                ResolveDockGlassRefresh(image, state, &refresh, &why)) {
+                ResolveDockGlassRefresh(image, state, &refresh, &why, &index)) {
             glass_ready = PrepareLauncherGlassMaterialForVerifiedImage(verified, &index, &state, &refresh);
             dock_ready = PrepareDockGlassForVerifiedImage(verified, &index, &state, &refresh);
         } else {

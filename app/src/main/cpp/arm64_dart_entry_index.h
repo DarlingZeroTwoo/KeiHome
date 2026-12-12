@@ -38,6 +38,11 @@ public:
         }
     }
 
+    bool Owns(const IconHighlightImage& image) const {
+        return base == image.base && size == image.size &&
+               ranges == image.ranges && range_count == image.range_count;
+    }
+
     ~IndexedArm64Image() { Clear(); }
     IndexedArm64Image(const IndexedArm64Image&) = delete;
     IndexedArm64Image& operator=(const IndexedArm64Image&) = delete;
@@ -107,8 +112,7 @@ using Arm64DartEntryIndex = IndexedArm64Image;
 class ResolverEntryIndex {
 public:
     ResolverEntryIndex(const IconHighlightImage& image, const Arm64DartEntryIndex* shared)
-        : shared_(shared && shared->base == image.base && shared->size == image.size &&
-                  shared->ranges == image.ranges && shared->range_count == image.range_count
+        : shared_(shared && shared->Owns(image)
                       ? shared : nullptr),
           local_(image, shared_ ? 0 : IndexedArm64Image::kMaxEntries) {}
     const IndexedArm64Image& image() const { return shared_ ? *shared_ : local_; }
