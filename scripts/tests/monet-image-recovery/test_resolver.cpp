@@ -106,7 +106,11 @@ int main(int argc, char** argv) {
         if((op&0xfc000000u)==0x14000000u) {
             const uintptr_t target=pc+(((int64_t(op&0x3ffffff)^0x2000000)-0x2000000)*4);
             if(target<good.guarded_clone||target>=good.guarded_clone+0x100) {
-                assert(!tail_pc);tail_pc=pc;
+                if (tail_pc) {
+                    const auto first = word(tail_pc);
+                    assert(target == tail_pc + (((int64_t(first & 0x3ffffff) ^ 0x2000000)-0x2000000)*4));
+                    mutate(pc, 1);
+                } else tail_pc=pc;
             }
         }
         if (pc+12 > good.guarded_clone+0x100 ||
