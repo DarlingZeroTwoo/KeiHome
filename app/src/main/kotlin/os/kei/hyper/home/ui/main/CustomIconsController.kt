@@ -34,6 +34,7 @@ internal data class CustomIconsState(
   val busy: Boolean = false,
   val failed: Boolean = false,
   val saved: Long = 0,
+  val removed: Long = 0,
   val ready: Boolean = false,
   val showHidden: Boolean = false,
 )
@@ -188,7 +189,7 @@ internal class CustomIconsController(
         withContext(kotlinx.coroutines.NonCancellable) {
           withContext(Dispatchers.IO) { CustomIconStore.remove(app, packageName) }
           if (preserveOriginal) onOriginalPreserved(packageName)
-          mutableState.update { it.copy(busy = false) }
+          mutableState.update { it.copy(busy = false, removed = it.removed + 1) }
         }
       } catch (cancelled: CancellationException) {
         mutableState.update { it.copy(busy = false) }
