@@ -228,10 +228,20 @@ a complete `IconTransform`. Its nested module hashes to
   `MixedNativePackFixtureTest`. Both archive forms yield 2,480 entries,
   2,479 with native day layers. The test covers storage, index, admission and
   shape policy. It does not exercise Android rasterization or publication.
-- On pandora compare the imported list and detail thumbnails in Auto and Off,
-  then apply and inspect the same apps in the sidebar and launcher. Check
-  pending vs published settings separately and restore the initial selection.
-  Device acceptance remains open.
+- Archive receipts cache validation. Reparse the index on a warm read and
+  derive the native rendering revision from the stored module. Include it in
+  both the published source identity and pending component fingerprint.
+  Change the revision when generated pixels or layer handling change. Keep
+  the original archive ID, imported timestamp and mapping choices stable.
+  Only affected mixed packs receive `mixed-layer-mask-1`. To regenerate,
+  use the existing KeiHome entry to import into Themes and apply it.
+- On pandora OS4.0.10.0 / Home 1029, the b1187 entry showed square
+  thumbnails. The b1203 in-place update displayed rounded thumbnails for
+  that same entry (116 matched apps). Both Auto and Off imported and applied
+  from the saved module. The live generation changed from complete to
+  original while the authored path remained effective. Checked launcher
+  home icons and restored the original ColorOS Classic dark variant and
+  mask preference. Sidebar acceptance remains open.
 
 ## Monet coverage and application
 
