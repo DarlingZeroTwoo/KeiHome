@@ -37,22 +37,31 @@ dependency resolution matches local builds.
 ## Codex guidance
 
 Keep project-wide requirements in [AGENTS.md](AGENTS.md) and recurring device
-workflows in the [device-validation skill](.agents/skills/keihome-device-validation/SKILL.md).
-For a task, describe the intended behavior and how it will be reviewed. Attach
-the affected screen and state when appearance matters. Give complex work clear
-completion criteria and room to investigate competing explanations.
+checks in the [device-validation skill](.agents/skills/keihome-device-validation/SKILL.md).
+For a difficult Codex task, specify the outcome and the smallest proof that
+would falsify it. Start with the affected owner and a current receipt or
+reproducer; consult only the prior decisions that resolve a real ambiguity.
+When replacing overlapping paths, make one representative journey pass before
+widening the change. Do not redesign adjacent flows just to simplify a diff.
 
-Use GPT‑6.3 Astra Light (`low`) for routine work. For cross-system
-investigations, raise effort on the same model as needed. Use Persistent
-mode only for an explicitly
-scoped, multi-stage task with clear stop conditions; it does not authorize
-device or release actions.
+For example, for an icon-pack fallback regression, start with the same exact
+pack, affected entry, and expected mapping. Prove the owning resolver behavior
+with a focused check, then distinguish preview, publication, and actual visible
+application on the authorized target. For a shared Phone/Pad interaction,
+capture the affected state or transition on both applicable windows. Match
+visuals against the intended behavior rather than counting screenshots.
 
-When revising agent guidance, remove one broad instruction at a time. Compare
-the same task, inputs, tools, model, and reasoning effort; keep the icon and
-Phone/Pad acceptance contracts unchanged. For example, use the same exact
-icon pack and compare preview, publication, and visible behavior as separate
-gates. Do not count a source-only comparison as a device pass.
+Use Persistent only when the user selects it for bounded multi-stage work with
+a repeatable gate and a stop boundary (blocked required fixture, device, or
+authorization; or the agreed investigation budget). An ordinary fix needs no
+special mode. With authorized delegation, assign non-overlapping paths, the
+check and expected return artifact; keep the parent as owner of shared device,
+Gradle, application, and final verification. Vanora stays an explicitly invoked
+draft worker in KeiHome, not a device or publishing route.
 
-See the [GPT-6.3 Astra announcement](https://openai.com/index/introducing-gpt-6-3-astra/)
-and [migration guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra).
+When revising agent guidance, change one broad rule at a time and compare the
+same inputs, tools, model, effort, and acceptance rubric. Use a positive
+mapping and a meaningful fallback case; a source-only comparison is not a
+device pass. See the [official migration guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra),
+[Gabriel's simplification example](https://x.com/gabriel1/status/2130749150522114306),
+and [Codez's practical workflow](https://x.com/0xcodez/status/2131667061084446925).

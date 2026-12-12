@@ -2,7 +2,7 @@
 
 ## Task workflow
 
-- Use GPT‑6.3 Astra Light (`gpt-6.3-astra`, `low`) for routine Codex work. Raise effort on the same model when the task needs it.
+- **Codex only:** Use GPT‑6.3 Astra Light (`gpt-6.3-astra`, `low`) for routine work unless the user selects otherwise. Raise effort on the same model when needed. For wider fixes, prove one affected journey before expanding; see [Codex guidance](CONTRIBUTING.md#codex-guidance).
 - Use the current branch and checkout unless the user requests another. Treat
   the requested outcome and its checks as the finish line. Recheck live evidence
   when it conflicts with an earlier diagnosis.
