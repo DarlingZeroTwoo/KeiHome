@@ -411,3 +411,32 @@ dock. Unchanged input, final archive identity and captures are under
 active.zip for the complete archive regression. The smaller HyperOS4 test
 fixture uses the two dynamic and two static owners expected by the fixture
 test. Measure additional native surface cost separately from ZIP size.
+
+#### Release regression for downloaded Perfect styles
+
+On pandora (OS4.0.10.0, Home 1029, b1226, catalog adf060282775), the
+following six combinations passed the background appearance change.
+All kept original dynamic icons enabled, installed apps only, automatic
+masking and system appearance. The second column is the generator's
+light/dark adaptation setting. It is independent of the system night mode.
+
+| Style | Adaptation | Light archive SHA-256 prefix | Dark archive SHA-256 prefix |
+| --- | --- | --- | --- |
+| Hyper | Off | b107d1e5 | d7fb0d09 |
+| HyperOS4 | Off | fb614878 | 5acbc3d0 |
+| iOS | Off | 04c29f0e | dd48215c |
+| Hyper | On | afbb0860 | a1f8b138 |
+| HyperOS4 | On | 4f8028d6 | 921c1824 |
+| iOS | On | 6a4920c6 | 0a66e8e2 |
+
+For each available style, generate locally and apply through Themes. Check
+the live build source against the local ZIP and wait for the post-apply
+Home rebuild to finish. Start Home in the background and record its PID.
+Switch dark → light → dark. Require distinct active files for light and
+dark, a return to the original dark hash and the same Home PID throughout
+the cycle. Repeat if Home restarted. A cold start can hide a failed read.
+Check launcher logs for quiet layer failures and inspect mounted and newly
+visible icons, the dock and the Settings return animation. Recheck the
+resting layout after returning. Keep local hashes and screenshots with the
+run. The prefixes above identify this run only. Do not hardcode them as
+future expectations. Restore the previous settings and applied archive.
