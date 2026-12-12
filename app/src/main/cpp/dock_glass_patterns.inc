@@ -1272,6 +1272,19 @@ static constexpr uint8_t kDockRecentsEnabled7M[] = {
     0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 1,
     2, 0, 1, 1, 0, 2, 0, 0, 1, 2, 0, 0, 0, 0,
 };
+static constexpr uint32_t kDockRecentsEnabled8W[] = {
+    0xa9bf79fdu, 0xaa0f03fdu, 0xd10041efu, 0xf9400340u, 0xf9400000u, 0x6b16001fu, 0x54000080u, 0xaa1d03efu,
+    0xa8c179fdu, 0xd65f03c0u, 0x94000000u, 0xf81f83a0u, 0xd2800021u, 0x94000000u, 0xaa0003e1u, 0xf85f83a0u,
+    0xf81f03a1u, 0xb800f020u, 0x6b16001fu, 0x540000a1u, 0x9100c2c0u, 0xaa1d03efu, 0xa8c179fdu, 0xd65f03c0u,
+    0xf9400342u, 0xf92b1040u, 0xf9400340u, 0xf9400000u, 0xf9400370u, 0x6b10001fu, 0x54000061u, 0xf9400362u,
+    0x94000000u, 0xf85f03a2u, 0x91400361u, 0xf9400021u, 0xf81f03a0u, 0x94000000u, 0xf85f03a1u, 0xaa0003e2u,
+    0xf9400364u, 0x94000000u, 0xf85f83a0u, 0xaa1d03efu, 0xa8c179fdu, 0xd65f03c0u,
+};
+static constexpr uint8_t kDockRecentsEnabled8M[] = {
+    0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 2, 0, 0, 2, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 1,
+    2, 0, 1, 1, 0, 2, 0, 0, 1, 2, 0, 0, 0, 0,
+};
 static constexpr DockPattern kDockRecentsEnabled[] = {
     {kDockRecentsEnabled0W, kDockRecentsEnabled0M, sizeof(kDockRecentsEnabled0W) / sizeof(uint32_t)},
     {kDockRecentsEnabled1W, kDockRecentsEnabled1M, sizeof(kDockRecentsEnabled1W) / sizeof(uint32_t)},
@@ -1281,6 +1294,7 @@ static constexpr DockPattern kDockRecentsEnabled[] = {
     {kDockRecentsEnabled5W, kDockRecentsEnabled5M, sizeof(kDockRecentsEnabled5W) / sizeof(uint32_t)},
     {kDockRecentsEnabled6W, kDockRecentsEnabled6M, sizeof(kDockRecentsEnabled6W) / sizeof(uint32_t)},
     {kDockRecentsEnabled7W, kDockRecentsEnabled7M, sizeof(kDockRecentsEnabled7W) / sizeof(uint32_t)},
+    {kDockRecentsEnabled8W, kDockRecentsEnabled8M, sizeof(kDockRecentsEnabled8W) / sizeof(uint32_t)},
 };
 static constexpr uint32_t kDockRecentsEligibility0W[] = {
     0xa9bf79fdu, 0xaa0f03fdu, 0xd10201efu, 0xf9400340u, 0xf9400000u, 0xf9400370u, 0x6b10001fu, 0x54000061u,
