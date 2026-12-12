@@ -5,12 +5,11 @@ description: Validate KeiHome on an authorized Android device. Use for in-place 
 
 # KeiHome device validation
 
-Confirm the requested serial, form factor, installed builds, and validation scope
-before sending device commands. Use an explicit serial for each operation. Check
-live identities against historical evidence before reusing a fixture or receipt.
-For read-only diagnostics, use [device-inspect.py](../../../scripts/device-inspect.py)
-for bounded status and log snapshots. Pass `--serial` before the subcommand for
-targeted inspection.
+Confirm the authorized serial, form factor, installed builds, and scope; pass
+the serial to every device command. Reuse a fixture or receipt only when its
+identities match live inputs. For read-only status and log snapshots, use
+[device-inspect.py](../../../scripts/device-inspect.py) with
+`--serial SERIAL` before the subcommand.
 
 ## Choose the checks
 
@@ -49,10 +48,8 @@ or rotation, capture the relevant starting state. Restore and verify that state
 after the test, including after failure. Retain the original reporter fixtures
 and the APK, mapping, and receipts needed to identify the tested build.
 
-Use an in-place update with an increasing `versionCode` and compatible signing.
-For installation-only work,
-limit checks to the candidate identity and installation result. Keep UI actions,
-runtime checks, and device lifecycle operations within the requested scope.
-
-In the result, name the device and build, state the actual outcomes, and call
-out any skips, unresolved visual defects, or checks that could not run.
+For installation-only work, use the in-place update rules in
+[AGENTS.md](../../../AGENTS.md#device-work); check candidate identity and
+installation only. Do not substitute a different device, fixture, or acceptance
+gate without approval. If a device gate is blocked, finish independent
+authorized checks and report the device/build and missing evidence separately.
