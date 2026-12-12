@@ -383,3 +383,31 @@ resource rekeying used for custom icons. Charge the rewritten bytes to the
 copy budget. Preserve original paths and JSON payloads, including night
 variants, and keep local Lottie validation active. The unmodified saved ZIP
 passed import and application on pandora with original dynamic icons enabled.
+
+### Blank native icons after a background appearance change
+
+On pandora OS4.0.10.0 with Home 801031029 and the Perfect Hyper dynamic pack,
+a background Home startup followed by light → dark before returning to Home
+produced 17 `Failed to load quiet layer image` messages at once. Workspace
+labels and tap targets survived but the icon and dock surfaces were blank.
+The same archive rendered correctly after a fresh foreground start. All 164
+quiet PNG offsets matched between light and dark. Home's QuietLayerImageProvider
+uses ThemeIconLoader and ThemePackage, separate from MAML's archive reader.
+The exact internal reason for an empty read during the transition is unproven.
+
+For native publication, PublishedQuietLayers uses a local zero-rate Image
+as the explicit quiet base. It only replaces absent or simple inactive
+plate programs. Preserve quiet PNGs, animated foregrounds, time programs
+and more complex authored modes. Never activate dormant code to obtain a
+fallback. Use an identical sibling image when possible. The native source
+revision `quiet-plate-1` requests regeneration of affected archives.
+Regenerate in Themes from the stored pack. No redownload is needed.
+
+The b1226 test kept Home PID 23557 through a background light/dark cycle,
+page traversal and Settings launch/return. No quiet load failures appeared.
+Check both retained and newly mounted pages, including the camera in the
+dock. Unchanged input, final archive identity and captures are under
+`.artifacts/blank1213/`. Set KEIHOME_TEST_QUIET_HYPER to the original
+active.zip for the complete archive regression. The smaller HyperOS4 test
+fixture uses the two dynamic and two static owners expected by the fixture
+test. Measure additional native surface cost separately from ZIP size.
