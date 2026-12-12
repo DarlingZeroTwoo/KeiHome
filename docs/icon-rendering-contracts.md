@@ -241,7 +241,16 @@ a complete `IconTransform`. Its nested module hashes to
   from the saved module. The live generation changed from complete to
   original while the authored path remained effective. Checked launcher
   home icons and restored the original ColorOS Classic dark variant and
-  mask preference. Sidebar acceptance remains open.
+  mask preference in the initial run.
+- Sidebar follow-up on the same build with Security Center 40001381 and
+  Auto applied confirmed rounded corners in both the shortcut rail and
+  expanded small-window grid, including after a light/dark cycle. On the
+  1220 × 2656 phone, slowly swipe from (1, 1350) to (350, 1340) over 1450 ms
+  and open the grid button. Quick swipes can trigger Back. Inspect the grid
+  separately from Settings, app management, resolver targets, Recents and
+  notification thumbnails. Those sampled surfaces also showed rounded icons.
+  A separate limitation remains for Calendar. The sidebar showed the fixed
+  Tuesday 24 from the author's quiet image, not a live date.
 
 ## Monet coverage and application
 
