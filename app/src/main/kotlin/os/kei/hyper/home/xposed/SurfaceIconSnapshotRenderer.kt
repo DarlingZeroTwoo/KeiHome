@@ -111,18 +111,8 @@ internal object SurfaceIconSnapshotRenderer {
     check()
     return synchronized(masks) {
       if (masks.containsKey(zip)) return@synchronized masks[zip]
-      val hasLegacyStyle = NativeIconShapeConfig.hasLegacyStyle(
-        zip.entries().asSequence().filterNot { it.isDirectory }.map { it.name },
-      )
-      val bytes = if (hasLegacyStyle) null else {
-        val entry = zip.getEntry(NativeIconShapeConfig.PATH)
-        if (entry != null && !entry.isDirectory &&
-            entry.size in 1..NativeIconShapeConfig.MAX_BYTES.toLong()) {
-          zip.getInputStream(entry).use { it.readNBytes(NativeIconShapeConfig.MAX_BYTES + 1) }
-            .takeIf { it.size <= NativeIconShapeConfig.MAX_BYTES }
-        } else null
-      }
-      val mask = IconMaskPolicy.fromConfig(bytes)
+      val config = NativeIconShapeConfig.source(zip)
+      val mask = if (config.legacy) null else IconMaskPolicy.fromConfig(config.bytes)
       check()
       // Missing masks are cached too. ZIP lifetime/revision stays owned by the
       // publisher; weak keys never retain its archives or require main-thread IO.

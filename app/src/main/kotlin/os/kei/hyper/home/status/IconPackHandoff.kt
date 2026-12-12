@@ -476,12 +476,11 @@ internal object IconPackHandoffs {
               ).encode())
               // Resolve legacy style & complete transform_config.xml BEFORE Stage 1 so custom icons,
               // Extra Icons, foreign shields, composite mask, dimming, and Monet share one contract.
-              val prePaths = overlay.paths()
-              hasLegacyShapeStyle = NativeIconShapeConfig.hasLegacyStyle(prePaths.asSequence())
+              val original = overlay.read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES) {
+                caller.ensureActive()
+              }
+              hasLegacyShapeStyle = NativeIconShapeConfig.usesLegacyStyle(overlay.paths(), original)
               if (iconMask.enabled && !hasLegacyShapeStyle) {
-                val original = overlay.read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES) {
-                  caller.ensureActive()
-                }
                 val entry = sourceZip.getEntry(NativeIconShapeConfig.PATH)
                 val validSize = entry == null || entry.size in 0..NativeIconShapeConfig.MAX_BYTES.toLong()
                 if (validSize) {

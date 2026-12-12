@@ -151,20 +151,12 @@ internal fun ExtraIconsScreen(model: HomeViewModel, onBack: () -> Unit) {
     masks.custom?.digest,
   ) {
     val resolved = withContext(Dispatchers.IO) {
-      val (configBytes, legacyStyle) = (source?.pack?.source as? IconPackSource.Imported)?.record?.originalFile
-        ?.takeIf { it.isFile }?.let { file ->
-          runCatching {
-            ZipFile(file).use { zip ->
-              val legacy = NativeIconShapeConfig.hasLegacyStyle(
-                zip.entries().asSequence().filterNot { it.isDirectory }.map { it.name },
-              )
-              val bytes = zip.getEntry(NativeIconShapeConfig.PATH)
-                ?.takeIf { it.size in 1..NativeIconShapeConfig.MAX_BYTES.toLong() }
-                ?.let { entry -> zip.getInputStream(entry).use { it.readBytes() } }
-              bytes to legacy
-            }
-          }.getOrNull()
-        } ?: (null to false)
+      val pack = source?.pack
+      val record = (pack?.source as? IconPackSource.Imported)?.record
+      val file = if (pack?.format == IconPackFormat.MIUI_MTZ) record?.iconsFile else record?.originalFile
+      val (configBytes, legacyStyle) = file?.takeIf { it.isFile }?.let {
+        runCatching { ZipFile(it).use(NativeIconShapeConfig::source) }.getOrNull()
+      } ?: NativeIconShapeConfig.Source(null, false)
       IconMaskPolicy.snapshot(context, prefs.iconMaskMode).resolve(configBytes, legacyStyle)
     }
     value = true to resolved

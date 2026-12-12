@@ -141,9 +141,10 @@ internal object PublishedGenericMonet {
       read = read,
       check = check,
     )
-    val hasLegacyStyle = NativeIconShapeConfig.hasLegacyStyle(paths.asSequence())
+    val shapeConfig = read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES)
+    val hasLegacyStyle = NativeIconShapeConfig.usesLegacyStyle(paths, shapeConfig)
     val shape = if (hasLegacyStyle) null
-    else IconMaskPolicy.fromConfig(read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES))
+    else IconMaskPolicy.fromConfig(shapeConfig)
     val synthesizer = MonetAssetSynthesizer(shape, check)
 
     fun readLayerBytes(layerPaths: List<String>, nativeViewport: Boolean): MonetAssetSynthesizer.LayerInput? {
@@ -421,9 +422,10 @@ internal object PublishedGenericMonet {
     check()
     val planned = MonetCandidatePlanner.planUncoveredTargets(paths, targets, excluded, check)
     if (planned.isEmpty()) return false
-    val hasLegacyStyle = NativeIconShapeConfig.hasLegacyStyle(paths.asSequence())
+    val shapeConfig = read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES)
+    val hasLegacyStyle = NativeIconShapeConfig.usesLegacyStyle(paths, shapeConfig)
     val shape = (if (hasLegacyStyle) null
-    else IconMaskPolicy.fromConfig(read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES)))
+    else IconMaskPolicy.fromConfig(shapeConfig))
       ?: OriginalIconShape.mask
     val synthesizer = MonetAssetSynthesizer(shape, check)
     var modified = false

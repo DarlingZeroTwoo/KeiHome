@@ -931,9 +931,8 @@ internal class IconPackExporter(private val context: Context, private val limits
     }
     require(previous == null || previous.style == manifestStyle) { "Use the original pack to change a generated fallback" }
     // The outer export already expanded offline targets and resolved their ownership.
-    val overlayPaths = overlay.paths().asSequence()
-    val outerLegacy = NativeIconShapeConfig.hasLegacyStyle(overlayPaths)
-    val outerConfig = if (outerLegacy) null else overlay.read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES, check)
+    val outerConfig = overlay.read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES, check)
+    val outerLegacy = NativeIconShapeConfig.usesLegacyStyle(overlay.paths(), outerConfig)
     val outerMaskPath = NativeIconShapeConfig.fullMask(outerConfig)
     val fallbackPolicy = when {
       outerLegacy -> IconMaskPolicy.original()
@@ -1035,7 +1034,7 @@ internal class IconPackExporter(private val context: Context, private val limits
       val config = overlay.read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES, check)
       val shape = (maskPolicy ?: IconMaskPolicy.snapshot(context)).resolve(
         config,
-        NativeIconShapeConfig.hasLegacyStyle(overlay.paths().asSequence()),
+        NativeIconShapeConfig.usesLegacyStyle(overlay.paths(), config),
       )
       val previous = overlay.read(SystemIconFallbackManifest.PATH, SystemIconFallbackManifest.MAX_BYTES, check)
         ?.let(SystemIconFallbackManifest::decode)

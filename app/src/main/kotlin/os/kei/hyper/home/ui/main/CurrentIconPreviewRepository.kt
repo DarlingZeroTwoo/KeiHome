@@ -180,11 +180,9 @@ internal class CurrentIconPreviewRepository(
     return synchronized(maskLock) {
       masks.get(key)?.let { return@synchronized it.mask }
       val mask = try {
-        val legacy = NativeIconShapeConfig.hasLegacyStyle(archive.entryNames().asSequence())
-        if (legacy) null else {
-          val bytes = archive.readEntryOrNull(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES)
-          bytes?.let { IconMaskPolicy.fromConfig(it) }
-        }
+        val bytes = archive.readEntryOrNull(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES)
+        if (NativeIconShapeConfig.usesLegacyStyle(archive.entryNames(), bytes)) null
+        else IconMaskPolicy.fromConfig(bytes)
       } catch (cancelled: CancellationException) { throw cancelled
       } catch (_: Exception) { null }
       mask.also { masks.put(key, PublishedMask(it)) }
