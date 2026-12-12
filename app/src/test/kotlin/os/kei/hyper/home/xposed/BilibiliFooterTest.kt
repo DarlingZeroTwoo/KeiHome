@@ -16,6 +16,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BilibiliFooterTest {
+  @Test fun addressSheetFillsOnlyAnExactGestureGap() {
+    fun gap(left: Int = 0, top: Int = 0, width: Int = 1220, height: Int = 2591,
+      bottom: Int = 65, tappable: Int = 0, mandatory: Int = 65, ime: Boolean = false) =
+      addressGestureGap(1220, 2656, left, top, width, height, bottom, tappable, mandatory, ime)
+    assertTrue(gap())
+    assertTrue(gap(top = 210, height = 2381))
+    assertFalse(gap(height = 2656))
+    assertFalse(gap(height = 2590))
+    assertFalse(gap(left = 1))
+    assertFalse(gap(width = 900))
+    assertFalse(gap(bottom = 0))
+    assertFalse(gap(tappable = 65))
+    assertFalse(gap(mandatory = 0))
+    assertFalse(gap(ime = true))
+  }
+
   private class PlainScope {
     var count = 0
     fun invalidate() { count++ }

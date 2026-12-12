@@ -39,7 +39,7 @@ import os.kei.hyper.home.status.BilibiliArtworkInbox
 import os.kei.hyper.home.status.BilibiliArtworkOutcome
 import os.kei.hyper.home.status.BilibiliInstallation
 
-/** Owns only the extra drawing in Bilibili's main window. */
+/** Owns the home artwork and the separate mall address gesture strip. */
 internal class BilibiliHomeFooterRuntime(
   private val xposed: XposedInterface,
   private val home: Class<out Activity>,
@@ -54,10 +54,42 @@ internal class BilibiliHomeFooterRuntime(
   )
   private var preferences: SharedPreferences? = null
   private var session: FooterSession? = null
+  private val addresses = mutableMapOf<Activity, BilibiliAddressInset>()
+
+  private fun addressEnabled() = runCatching {
+    preferences?.let { NavigationBackdropPreferences.read(it).includes(PACKAGE, Process.myUid()) } == true
+  }.getOrDefault(false)
+
+  private fun attachAddress(activity: Activity) {
+    if (retired || activity.isFinishing || activity.isDestroyed || activity.packageName != PACKAGE ||
+      activity.javaClass.name != BilibiliAddressInset.HOST || activity in addresses) return
+    runCatching {
+      preferenceSource()
+      val inset = BilibiliAddressInset(activity) { addresses.remove(activity) }
+      addresses[activity] = inset
+      inset.attach(addressEnabled())
+    }.onFailure {
+      addresses[activity]?.close()
+      xposed.log(Log.WARN, TAG, "Address gesture inset unavailable", it)
+    }
+  }
+
+  private fun preferenceSource() = preferences ?: xposed.getRemotePreferences(NavigationBackdropPreferences.GROUP).also {
+    it.registerOnSharedPreferenceChangeListener(listener)
+    preferences = it
+  }
+
   private val retired: Boolean
     get() = retirement.isRetired
   private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-    main.post { if (!retired) session?.updateSelection() }
+    main.post {
+      if (retired) return@post
+      session?.updateSelection()
+      if (addresses.isNotEmpty()) {
+        val enabled = addressEnabled()
+        addresses.values.forEach { it.select(enabled) }
+      }
+    }
   }
 
   private var composing: FooterSession? = null
@@ -75,6 +107,13 @@ internal class BilibiliHomeFooterRuntime(
         if (activity != null && home.isInstance(activity)) attachSafely(activity)
       }
     }
+    runCatching {
+      val address = loader.loadClass(BilibiliAddressInset.HOST).asSubclass(Activity::class.java)
+      val method = address.getDeclaredMethod("onResume")
+      hookMethod("$HOOK.address", method, remaining) { chain ->
+        chain.proceed().also { (chain.thisObject as? Activity)?.let(::attachAddress) }
+      }
+    }.onFailure { xposed.log(Log.INFO, TAG, "Optional address host unavailable", it) }
     if (compose != null) installCompose(compose, remaining)
   }
 
@@ -146,6 +185,10 @@ internal class BilibiliHomeFooterRuntime(
       if (retired) return@post
       val prior = previous?.activity()
       val roots = android.view.inspector.WindowInspector.getGlobalWindowViews()
+      roots.forEach { root ->
+        val content = root.findViewById<android.view.ViewGroup>(android.R.id.content)
+        content?.getChildAt(0)?.context?.let(::contextActivity)?.let(::attachAddress)
+      }
       val activity = prior?.takeIf { home.isInstance(it) && it.window.peekDecorView() in roots }
         ?: roots.firstNotNullOfOrNull { root ->
           if (!root.isAttachedToWindow || !root.isShown) return@firstNotNullOfOrNull null
@@ -201,10 +244,7 @@ internal class BilibiliHomeFooterRuntime(
       return
     }
     try {
-      val source = preferences ?: xposed.getRemotePreferences(NavigationBackdropPreferences.GROUP).also {
-        it.registerOnSharedPreferenceChangeListener(listener)
-        preferences = it
-      }
+      val source = preferenceSource()
       session?.close()
       composeScope = null
       session = FooterSession(activity, source, assumeStarted, { outcome ->
@@ -231,6 +271,7 @@ internal class BilibiliHomeFooterRuntime(
       preferences?.unregisterOnSharedPreferenceChangeListener(listener)
       preferences = null
       main.removeCallbacksAndMessages(null)
+      addresses.values.toList().forEach { it.close() }
       session?.close()
       composeScope = null
       captured
