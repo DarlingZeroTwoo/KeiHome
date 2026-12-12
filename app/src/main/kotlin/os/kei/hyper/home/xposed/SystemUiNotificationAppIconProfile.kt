@@ -2,9 +2,7 @@ package os.kei.hyper.home.xposed
 
 import android.content.Context
 import android.app.Notification
-import android.content.pm.ApplicationInfo
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.Icon
 import android.service.notification.StatusBarNotification
 import android.view.View
 import android.widget.ImageView
@@ -68,36 +66,6 @@ internal class SystemUiNotificationAppIconProfile private constructor(
     if (!owner.isInstance(sbn)) return null
     return try { iconField.get(sbn) as? Drawable }
     catch (_: ReflectiveOperationException) { null }
-  }
-
-  /** The OEM header can fall back to the app's own resource after its drawable cache. */
-  fun weatherHeader(sbn: StatusBarNotification, currentUser: Int): Boolean {
-    val name = WeatherIconTemperature.PACKAGE
-    if (sbn.packageName != name || sbn.userId != currentUser ||
-      sbn.uid / 100000 != currentUser ||
-      (sbn.opPkg != name && sbn.opPkg != "com.xiaomi.xmsf")) return false
-    val notification = sbn.notification
-    val extras = notification.extras
-    val icon = notification.smallIcon ?: return false
-    return icon.type == Icon.TYPE_RESOURCE && icon.resPackage == name &&
-      extras.get("custom_app_icon") == null && extras.get("miui.appIcon") == null &&
-      notification.getLargeIcon() == null && notification.largeIcon == null &&
-      extras.getString("miui.opPkg").let { it == null || it == name || it == "com.xiaomi.xmsf" }
-  }
-
-  fun weatherLauncherIcon(sbn: StatusBarNotification, icon: Icon, currentUser: Int): Boolean {
-    if (!weatherHeader(sbn, currentUser)) return false
-    val notification = sbn.notification
-    val small = notification.smallIcon ?: return false
-    val info = notification.extras.getParcelable("android.appInfo",
-      ApplicationInfo::class.java) ?: return false
-    if (info.uid != sbn.uid || info.packageName != sbn.packageName ||
-      small.resId != info.icon || notification.shortcutId != null) return false
-    return when (icon.type) {
-      Icon.TYPE_BITMAP -> true
-      Icon.TYPE_RESOURCE -> icon.resPackage == sbn.packageName && icon.resId == small.resId
-      else -> false
-    }
   }
 
   fun customIdentity(value: Any, currentUser: Int): String? {

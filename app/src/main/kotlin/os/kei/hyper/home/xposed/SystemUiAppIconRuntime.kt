@@ -248,9 +248,6 @@ internal class SystemUiAppIconRuntime(
         onBootstrap = { message -> report(Log.INFO, TAG, message) },
         snapshotMissing = { name -> cache?.isMissing(name) == true },
         withWeatherPreload = preload,
-        isWeatherLauncherIcon = { notice, icon ->
-          cachedProfile?.weatherLauncherIcon(notice, icon, currentUser) == true
-        },
         onExistingImage = { view ->
           if (cachedProfile != null) rowGuard.run(Unit) {
             val notification = cachedProfile.existingNotification(view) ?: return@run
@@ -574,9 +571,6 @@ internal class SystemUiAppIconRuntime(
         val notification = chain.getArg(1) ?: return@run null
         val view = chain.getArg(2) as? ImageView ?: return@run null
         val frameworkNotice = notification as? android.service.notification.StatusBarNotification
-        if (frameworkNotice != null) {
-          bindWeatherHeader(view, frameworkNotice, profile)?.let { return@run it }
-        }
         val name = profile.identity(notification, currentUser) ?: return@run null
         val cached = profile.cached(notification) ?: return@run null
         if (view.drawable !== cached) {
@@ -605,12 +599,11 @@ internal class SystemUiAppIconRuntime(
     notification: android.service.notification.StatusBarNotification,
     profile: SystemUiNotificationAppIconProfile,
   ): Boolean {
-    bindWeatherHeader(view, notification, profile)?.let {
-      boundReady(it)
-      return true
-    }
     val name = profile.identity(notification, currentUser) ?: return false
     val current = view.drawable ?: return false
+    // A header wrapper may have replaced the app icon with a composed notification glyph.
+    if (name == WeatherIconTemperature.PACKAGE && current !== profile.cached(notification) &&
+      !bindings.associated(view, name)) return false
     val extras = notification.notification.extras
     val isCustomNonApp = extras.get("custom_app_icon") != null ||
       notification.opPkg == "com.miui.hybrid" ||
@@ -624,16 +617,6 @@ internal class SystemUiAppIconRuntime(
       }
     }
     return true
-  }
-
-  private fun bindWeatherHeader(
-    view: ImageView, notification: android.service.notification.StatusBarNotification,
-    profile: SystemUiNotificationAppIconProfile,
-  ): SystemUiAppIconBindings.Binding? {
-    if (!profile.weatherHeader(notification, currentUser)) return null
-    val original = view.drawable ?: return null
-    if (notificationRows?.remember(view, notification) == true) queueReplay()
-    return bindings.bindNative(view, original, WeatherIconTemperature.PACKAGE, original = original)
   }
 
   private fun bind(chain: XposedInterface.Chain, async: Boolean): Any? {
