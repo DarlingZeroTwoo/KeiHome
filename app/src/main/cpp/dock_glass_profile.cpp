@@ -589,7 +589,8 @@ bool ResolveRecentsCorners(const IndexedArm64Image& im,DockGlassProfile& p,const
     p.recents_stacked_radius=Find(im,kDockRecentsStacked);
     const size_t task_radius=Find(im,kDockRecentsTaskRadius);
     p.recents_task_radius=task_radius;
-    if(!p.recents_stacked_radius||!task_radius||Branch(im,task_radius+0xac)!=p.recents_stacked_radius)
+    const size_t task_call=Branch(im,task_radius+0xac)==p.recents_stacked_radius?0xac:0xbc;
+    if(!p.recents_stacked_radius||!task_radius||Branch(im,task_radius+task_call)!=p.recents_stacked_radius)
         return Fail(why,"native ordinary/stacked radius graph");
     const auto* task_role=Role(im,p.recents_task_radius,kDockRecentsTaskRadius);
     size_t radius_returns=0;
@@ -604,7 +605,7 @@ bool ResolveRecentsCorners(const IndexedArm64Image& im,DockGlassProfile& p,const
     p.recents_stacked_min_radius_bits=DoubleImmediate(Word(im,p.recents_stacked_radius+0x14));
     if(!p.recents_default_radius_bits||!p.recents_stacked_min_radius_bits||
        p.recents_stacked_min_radius_bits!=DoubleImmediate(Word(im,p.recents_stacked_radius+0x40))||
-       p.recents_default_radius_bits!=DoubleImmediate(Word(im,task_radius+0x9c))||
+       p.recents_default_radius_bits!=DoubleImmediate(Word(im,task_radius+task_call-0x10))||
        p.recents_default_radius_bits!=DoubleImmediate(Word(im,radius_caller+0xd4)))
         return Fail(why,"native radius constant consistency");
 
@@ -630,8 +631,10 @@ bool ResolveClipNone(const IndexedArm64Image& im,DockGlassProfile& p,
     if(!p.stack_paint||!p.push_clip_rect||!p.stack_create||!p.stack_constructor)
         return Fail(why,"ambiguous Dock clip instruction roles");
     p.clip_pp=Pool(im,p.stack_paint+0x28);
+    const bool family = (Word(im,p.stack_paint+0x90)&0xffe0001fu)==0x92800011u;
+    const size_t paint_delta = family ? 4u : 0u;
     if(!p.clip_pp||Pool(im,p.push_clip_rect+0x108)!=p.clip_pp||
-       Branch(im,p.stack_paint+0x120)!=p.push_clip_rect)
+       Branch(im,p.stack_paint+0x120+paint_delta)!=p.push_clip_rect)
         return Fail(why,"native Stack/painting no-clip graph");
 
     // Stack.createRenderObject reads widget+1b into x3 and forwards that exact
@@ -639,16 +642,20 @@ bool ResolveClipNone(const IndexedArm64Image& im,DockGlassProfile& p,
     // The allocation CID must also equal paint's native RenderStack type guard.
     const uint32_t render_tag=Tag(im,Branch(im,p.stack_create+0x64));
     const uint32_t cid=Word(im,p.stack_paint+0x90);
+    const uint32_t expected_cid = family ? 1u + ((cid >> 5) & 65535u) : (cid >> 5) & 65535u;
+    if (family && (Word(im,p.stack_paint+0x94)!=0x8b110030u ||
+                   Word(im,p.stack_paint+0x98)!=0xf100061fu))
+        return Fail(why,"unproven RenderStack family check");
     const uint32_t clip_store=Word(im,p.stack_constructor+0xcc);
     const uint32_t clip_load=Word(im,p.stack_paint+0x20);
     if(Branch(im,p.stack_create+0x80)!=p.stack_constructor||!render_tag||
        (render_tag&255u)!=0x1cu||
        ((render_tag>>8&15u)*16u)<(clip_load>>12&511u)+4u||
-       (cid&0xffe0001fu)!=0xd2800011u||(cid>>5&65535u)!=(render_tag>>12)||
+       (!family && (cid&0xffe0001fu)!=0xd2800011u)||expected_cid!=(render_tag>>12)||
        (clip_store&0xffe00fffu)!=0xb8000020u||
        (clip_load&0xffe00fffu)!=0xb8400041u||
        (clip_store>>12&511u)!=(clip_load>>12&511u)||
-       (Word(im,p.stack_paint+0xf4)>>12&511u)!=(clip_load>>12&511u))
+       (Word(im,p.stack_paint+0xf4+paint_delta)>>12&511u)!=(clip_load>>12&511u))
         return Fail(why,"native Stack clip creation/forwarding graph");
 
     // The original Hotseat value must be pushClipRect's actual default, not
@@ -682,6 +689,16 @@ bool dock_glass_profile_detail::ResolveRootListSave(const IconHighlightImage& im
     // The call result becomes x2, then survives the Hotseat receiver reload.
     // IC loads may fuse ADD/LDP and move this entire sequence.
     for(size_t at=phone+4;at<=phone+bytes-16;at+=4) {
+        // A themed Hotseat inserts the first child before testing the wallpaper gate.
+        if (at + 32 <= phone + bytes && Branch(im, at-4) && Word(im,at)==0xaa0003e2u &&
+            Word(im,at+4)==0xf85d03a0u && Word(im,at+8)==0xf81d83a2u &&
+            Word(im,at+12)==0xb800f040u && Word(im,at+16)==0xd2800040u &&
+            Word(im,at+20)==0xb800b040u && Word(im,at+24)==0xf85f83a0u &&
+            Word(im,at+28)==0xb841b001u) {
+            if(found)return Fail(why,"multiple native root list saves");
+            found=at+8;
+            continue;
+        }
         if(!Branch(im,at-4)||Word(im,at)!=0xaa0003e2u||
            Word(im,at+4)!=0xf85f83a0u||
            (Word(im,at+8)&0xffe00fffu)!=0xf80003a2u||
