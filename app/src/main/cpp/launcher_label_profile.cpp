@@ -369,22 +369,27 @@ bool ResolveLauncherLabels(const IconHighlightImage& source, LauncherLabelProfil
     p.widget_slot = Field(Word(im, p.allocation_call + 8));
     p.style_slot = Field(Word(im, p.allocation_call + 16));
     for (size_t at = p.allocation_call + 24; at < p.allocation_call + 0x60; at += 4) {
-        if (Word(im, at) == 0x93417c90u && Word(im, at + 4) == 0x1e620200u) {
-            if (max_lines) return Reject(why, "ambiguous text line field");
-            max_lines = at;
-            for (size_t before = at - 32; before + 4 < at; before += 4) {
-                if (Word(im, before) != 0xd37ff824u || Word(im, before + 4) != 0xb8037004u ||
-                        (Word(im, before - 4) & 0xffe00fffu) != 0xf84003a1u) continue;
-                if (p.lines_slot) return Reject(why, "ambiguous maximum-lines producer");
-                p.lines_slot = Field(Word(im, before - 4));
-            }
+        // Dart may swap x1 and x4. Prove the whole maximum-lines chain together.
+        const bool swapped = Word(im, at) == 0x93417c30u;
+        if ((!swapped && Word(im, at) != 0x93417c90u) || Word(im, at + 4) != 0x1e620200u) continue;
+        if (max_lines) return Reject(why, "ambiguous text line field");
+        max_lines = at;
+        p.lines_in_x1 = swapped;
+        for (size_t before = at - 32; before + 4 < at; before += 4) {
+            if (Word(im, before) != (swapped ? 0xd37ff881u : 0xd37ff824u) ||
+                    Word(im, before + 4) != (swapped ? 0xb8037001u : 0xb8037004u) ||
+                    (Word(im, before - 4) & 0xffe00fffu) != (swapped ? 0xf84003a4u : 0xf84003a1u)) continue;
+            if (p.lines_slot) return Reject(why, "ambiguous maximum-lines producer");
+            p.lines_slot = Field(Word(im, before - 4));
         }
     }
-    if (!max_lines || Field(Word(im, line_call + 4)) != p.lines_slot ||
+    if (!max_lines || !p.lines_slot || (p.lines_in_x1 && Word(im, max_lines-8) != 0xd37ff881u) ||
+            Field(Word(im, line_call + 4)) != p.lines_slot ||
             (Word(im, line_call + 4) & 0xffe00fffu) != 0xf80003a0u)
         return Reject(why, "line result is not the Text maximum");
     for (size_t at = p.allocation_call + 20; at < max_lines; at += 4) {
         const uint32_t w = Word(im, at);
+        if (p.lines_in_x1 && at >= max_lines - 12) continue;
         const bool stack_load = (w & 0xffe00fffu) == 0xf84003a1u;
         const bool pool_add = (w & 0xffc003ffu) == 0x91400361u;
         const bool pool_load = (w & 0xffc003ffu) == 0xf9400361u || (w & 0xffc003ffu) == 0xf9400021u;
@@ -444,7 +449,11 @@ bool ResolveLauncherLabels(const IconHighlightImage& source, LauncherLabelProfil
     p.after_text_init = max_lines;
     for (size_t at = p.builder + 0x300; at < p.builder + 0x600; at += 4) {
         const size_t target = Call(im, at);
-        if (!target || !Matches(im, target, kLabelPrefix)) continue;
+        if (!target || !(Matches(im, target, kLabelPrefix) ||
+                (Word(im, target + 24) == 0xb8473001u &&
+                 kh::arm64::MatchWords(im, target, kLabelPrefix, 6) &&
+                 kh::arm64::MatchWords(im, target + 28, kLabelPrefix + 7,
+                                       sizeof(kLabelPrefix) / sizeof(LabelWord) - 7)))) continue;
         if (p.prefix_helper || (Word(im, at - 4) & 0xffe00fffu) != 0xf84003a1u ||
                 Word(im, at + 0x54) != 0xb8407001u)
             return Reject(why, "prefix title-width contract changed");

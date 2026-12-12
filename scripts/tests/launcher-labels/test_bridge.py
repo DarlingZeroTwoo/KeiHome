@@ -67,6 +67,7 @@ def execute(template, entries, p, high, mode, width=150.0, maximum=80.0, pressur
             CODE+p["after"], p["textCid"], p["sizeCid"], p["marqueeTag"], p["grid"], 0x2b, 0x13,
             p["width"], p["sourceWidth"], p["ltr"], p["source"], p["text"], p["style"], p["widget"], p["line"]]+[0]*11+[p["prefixRoot"], CODE+p["prefix"]]
     data += [0]*13 + [int(bool(p["wrapper"]))]
+    data[27]=int(high)  # Exercise both verified maximum-line register allocations.
     data[24]=p['tickerTag'];data[36]=CODE+p['editing'];data[37]=p['editingSlot']
     editor, sentinel = heap+0x100d01, heap+0x100e01
     put(POOL+0x40,sentinel)
@@ -187,7 +188,7 @@ def execute(template, entries, p, high, mode, width=150.0, maximum=80.0, pressur
         assert struct.unpack('<I',uc.mem_read(expected_title_wrapper+7,4))[0]==null&0xffffffff
         assert struct.unpack('<I',uc.mem_read(expected_title_wrapper+11,4))[0]==(null+(0x30 if editing else 0x20))&0xffffffff
         assert struct.unpack('<I',uc.mem_read(expected_title_wrapper+15,4))[0]==expected_marquee&0xffffffff
-    if marquee: assert uc.reg_read(X[4]) == 2 and finished == [CODE+p["after"]]
+    if marquee: assert uc.reg_read(X[1 if high else 4]) == 2 and finished == [CODE+p["after"]]
     else:
         assert get(THREAD+0x60) == top+(scroll_size if "Prefix" in calls else 0)
         assert uc.reg_read(X[2]) == expected_text and uc.reg_read(X[3]) == expected_style

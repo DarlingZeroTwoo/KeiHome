@@ -251,7 +251,12 @@ kh_label_post:
     ldr x10, [x17, #152]
     ldr x1, [x29, x10]
     lsl x4, x1, #1
+    // Rejoin the original signed Smi extraction with its compiler-selected input.
     ldr x16, [x17, #40]
+    ldr x10, [x17, #216]
+    cbz x10, .Llines_ready
+    mov x1, x4
+.Llines_ready:
     br x16
 
 .Lnative_text:
