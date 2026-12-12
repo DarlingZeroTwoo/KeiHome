@@ -5,6 +5,9 @@
   <string name="polish_about_launcher">システムランチャー</string>
   <string name="polish_about_rust">Rust ランタイム</string>
   <string name="polish_about_flutter">ランチャー Flutter</string>
+  <string name="polish_about_hyper_theme">ランチャー hyper_theme</string>
+  <string name="polish_about_hyperos">ランチャー hyperos</string>
+  <string name="polish_about_rust_maml_sdk">ランチャー rust_maml_sdk</string>
   <string name="polish_about_unavailable">取得できません</string>
   <string name="pack_library_summary">内蔵スタイル・インストール済み APK・読み込んだファイル</string>
   <string name="pack_builtin">内蔵スタイル</string>

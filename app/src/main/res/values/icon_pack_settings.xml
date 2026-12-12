@@ -35,6 +35,9 @@
   <string name="polish_about_launcher">System launcher</string>
   <string name="polish_about_rust">Rust runtime</string>
   <string name="polish_about_flutter">Launcher Flutter</string>
+  <string name="polish_about_hyper_theme">Launcher hyper_theme</string>
+  <string name="polish_about_hyperos">Launcher hyperos</string>
+  <string name="polish_about_rust_maml_sdk">Launcher rust_maml_sdk</string>
   <string name="polish_about_unavailable">Unavailable</string>
   <string name="pack_monet_toggle">Monet icons</string>
   <string name="pack_monet_toggle_summary">Turn off to use original artwork and light/dark resources</string>

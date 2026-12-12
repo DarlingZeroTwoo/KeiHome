@@ -338,6 +338,15 @@ class AppLogExportCacheTest {
     assertFalse(text.any { it.isISOControl() && it != '\n' })
   }
 
+  @Test fun launcherDependenciesStaySeparateFromRuntimeVersions() {
+    val text = environment().copy(hyperTheme = "1.42.0", hyperOs = "4.1.38", rustMamlSdk = "0.2.42")
+      .render(0, TimeZone.getTimeZone("UTC"))
+    for (line in listOf("launcher.package.hyper_theme=1.42.0", "launcher.package.hyperos=4.1.38",
+      "launcher.package.rust_maml_sdk=0.2.42", "launcher.runtime.flutter=3.35.0")) {
+      assertEquals(1, text.lineSequence().count { it == line })
+    }
+  }
+
   private fun environment() = AppLogExportEnvironment(
     marketName = "Xiaomi 17", model = "test-model", codename = "test-codename",
     systemBuild = "OS3.0.1.0.TEST", systemDisplay = "TEST.20261107",

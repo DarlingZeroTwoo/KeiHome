@@ -35,6 +35,9 @@
   <string name="polish_about_launcher">系统桌面</string>
   <string name="polish_about_rust">Rust 运行时</string>
   <string name="polish_about_flutter">桌面 Flutter</string>
+  <string name="polish_about_hyper_theme">桌面 hyper_theme</string>
+  <string name="polish_about_hyperos">桌面 hyperos</string>
+  <string name="polish_about_rust_maml_sdk">桌面 rust_maml_sdk</string>
   <string name="polish_about_unavailable">无法读取</string>
   <string name="pack_monet_toggle">Monet 图标</string>
   <string name="pack_monet_toggle_summary">关闭后显示原图标与原版亮暗色</string>

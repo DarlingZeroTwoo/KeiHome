@@ -88,7 +88,7 @@ object AppLogStore {
     }
   }
 
-  /** Reuses About's property/one bounded Flutter asset probe, exclusively on the export IO path. */
+  /** Reuses About's bounded launcher metadata probe, exclusively on the export IO path. */
   private fun exportEnvironment(context: Context): String {
     val collectedAt = System.currentTimeMillis()
     val timeZone = TimeZone.getDefault()
@@ -109,7 +109,10 @@ object AppLogStore {
       moduleVersionName = BuildConfig.VERSION_NAME,
       moduleVersionCode = BuildConfig.VERSION_CODE,
       rustVersion = details?.rustVersion,
-      flutterVersion = details?.flutterVersion,
+      flutterVersion = details?.launcherBuild?.flutter,
+      hyperTheme = details?.launcherBuild?.hyperTheme,
+      hyperOs = details?.launcherBuild?.hyperOs,
+      rustMamlSdk = details?.launcherBuild?.rustMamlSdk,
     ).render(collectedAt, timeZone)
   }
 }

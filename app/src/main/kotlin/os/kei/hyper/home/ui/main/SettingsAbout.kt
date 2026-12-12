@@ -7,8 +7,6 @@ import android.content.ClipboardManager
 import android.os.Process
 import android.os.Build
 import android.os.UserManager
-import java.io.File
-import java.util.zip.ZipFile
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -363,7 +361,7 @@ internal fun AboutLinks(showSource: Boolean, showNotices: Boolean, onOpenNotices
 
 @Composable
 private fun AboutDetails(deviceEnvironment: AboutDeviceDetails? = null) {
-  val details = deviceEnvironment ?: AboutDeviceDetails(Build.MODEL, null, null, null)
+  val details = deviceEnvironment ?: AboutDeviceDetails(Build.MODEL, null, null)
   GlassCard(Modifier.fillMaxWidth().os4ContentSize(), insideMargin = PaddingValues(0.dp)) {
     BasicComponent(title = stringResource(R.string.polish_about_device), endActions = {
       Column(horizontalAlignment = Alignment.End) {
@@ -403,41 +401,36 @@ private fun AboutDetails(deviceEnvironment: AboutDeviceDetails? = null) {
         endActions = { AboutDetailValue(version) },
       )
     }
-    details.flutterVersion?.takeIf(String::isNotBlank)?.let { version ->
-      Os4InsetDivider(start = 16.dp)
-      BasicComponent(
-        title = stringResource(R.string.polish_about_flutter),
-        endActions = { AboutDetailValue(version) },
-      )
+    with(details.launcherBuild) {
+      AboutVersionRow(R.string.polish_about_flutter, flutter)
+      AboutVersionRow(R.string.polish_about_hyper_theme, hyperTheme)
+      AboutVersionRow(R.string.polish_about_hyperos, hyperOs)
+      AboutVersionRow(R.string.polish_about_rust_maml_sdk, rustMamlSdk)
     }
   }
 }
 
+@Composable
+private fun AboutVersionRow(title: Int, version: String?) {
+  if (version.isNullOrBlank()) return
+  Os4InsetDivider(start = 16.dp)
+  BasicComponent(title = stringResource(title), endActions = { AboutDetailValue(version) })
+}
+
 internal data class AboutDeviceDetails(val marketName: String, val launcherVersion: String?,
-  val rustVersion: String?, val flutterVersion: String?)
+  val rustVersion: String?, val launcherBuild: LauncherBuildVersions = LauncherBuildVersions())
 
 internal fun loadAboutDeviceDetails(context: android.content.Context): AboutDeviceDetails {
   val launcher = runCatching { context.packageManager.getPackageInfo("com.miui.home", 0) }.getOrNull()
   return AboutDeviceDetails(systemProperty("ro.product.marketname").ifBlank { Build.MODEL },
     launcher?.versionName, systemProperty("rust.runtime_version"),
-    launcher?.applicationInfo?.sourceDir?.let(::launcherFlutterVersion))
+    launcher?.applicationInfo?.sourceDir?.let(LauncherBuildVersions::read) ?: LauncherBuildVersions())
 }
 
 private fun systemProperty(key: String): String = runCatching {
   val property = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
   (property.invoke(null, key) as? String)?.trim().orEmpty()
 }.getOrDefault("")
-
-/** The installed launcher's own build asset, read as data without loading its code. */
-private fun launcherFlutterVersion(path: String): String? = runCatching {
-  ZipFile(File(path)).use { zip ->
-    val entry = zip.getEntry("assets/flutter_assets/assets/debug/flutter-version.txt")
-      ?: return@use null
-    if (entry.size !in 1..128) return@use null
-    val value = zip.getInputStream(entry).use { it.readNBytes(129) }.decodeToString().trim()
-    value.takeIf { it.length in 1..80 && it.matches(Regex("[A-Za-z0-9][A-Za-z0-9.+_-]*")) }
-  }
-}.getOrNull()
 
 @Composable
 private fun AboutDetailValue(value: String) {
