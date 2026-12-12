@@ -1650,3 +1650,25 @@ all core system hosts succeed.
 - `BilibiliFooterHandoff` extends `CLAIM_FINISH_GRACE_MS` to `1500 ms` and
   `KeiHomeModule` retains `acceptedFooterHandoff` across idempotent retirement
   calls while synchronizing `bilibiliFooter` initialization under `bilibiliLock`.
+
+### Bilibili mall address sheet
+
+On pandora OS4.0.10.0, Bilibili 9.23.0 (APK SHA-256
+`f945a691e3d33961d1373caa5ab42ac16f9d68c0c56fe52223ba52cb4c568247`),
+open `bilibili://mall/compose/address` over MainActivityV2. Starting
+MallAddressTransparentActivity without its route can leave an empty host.
+The translucent window fills 1220 × 2656 while mall_fragment_root_view
+ends at y=2591 in window coordinates. The remaining 65 pixels reveal the
+home skin. Sampling the exposed region cannot reconstruct the sheet color.
+
+BilibiliAddressInset checks the selected package and exact activity,
+full-width root and measured navigation gap. Draw only that gap using
+the host Bg1 color. Skip IME, button navigation, missing resources,
+partial widths and already full-height layouts. Recheck on layout changes
+and release on detach or generation retirement. The home artwork option
+continues to control the home surface separately.
+
+b1219 passed the routed dark and light resting states and a dark open/back
+recording over the skinned home tab. API 102 reported a successful handoff
+with the main process still running. The capture in .artifacts/bili1213/
+is limited to the bottom edge. Do not interact with saved addresses.
