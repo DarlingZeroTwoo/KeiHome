@@ -146,27 +146,39 @@ class SystemUiNotificationRowReplayDeviceTest {
     assertEquals(2, application.row.reinflations)
   }
 
-  @Test fun capsWeakStorageAtEightRetainsConsumedRowsAndReclaimsClearedReferences() = onMain {
+  @Test fun capsWeakStorageAtSixtyFourRetainsConsumedRowsAndReclaimsClearedReferences() = onMain {
     val f = Fixture()
-    val bindings = (0..8).map { f.binding() }
-    bindings.take(8).forEach { assertTrue(f.remember(it)) }
+    val bindings = (0..64).map { f.binding() }
+    bindings.take(64).forEach { assertTrue(f.remember(it)) }
     assertFalse(f.remember(bindings.last()))
     val references = weakRows(f.replay)
-    assertEquals(8, references.size)
+    assertEquals(64, references.size)
     references.forEachIndexed { index, reference -> assertSame(bindings[index].row, reference.get()) }
     f.ready = true
-    assertEquals(8, f.replay.replay())
-    bindings.take(8).forEach { assertEquals(1, it.row.reinflations) }
+    assertEquals(64, f.replay.replay())
+    bindings.take(64).forEach { assertEquals(1, it.row.reinflations) }
     bindings.forEach { assertFalse(f.remember(it)) }
     assertEquals(0, f.replay.replay())
     assertEquals(0, bindings.last().row.reinflations)
 
     references.first().clear()
     assertTrue(f.remember(bindings.last()))
-    assertEquals(8, weakRows(f.replay).size)
+    assertEquals(64, weakRows(f.replay).size)
     assertEquals(1, f.replay.replay())
     assertEquals(1, bindings.last().row.reinflations)
     assertEquals(1, bindings.first().row.reinflations)
+  }
+
+  @Test fun fullReplayRegistryEvictsOnlyDetachedRows() = onMain {
+    val f = Fixture()
+    val bindings = (0..64).map { f.binding() }
+    bindings.take(64).forEach { assertTrue(f.remember(it)) }
+    bindings[17].row.attached = false
+    assertTrue(f.remember(bindings.last()))
+    bindings[17].row.attached = true
+    f.ready = true
+    assertEquals(64, f.replay.replay())
+    bindings.forEachIndexed { i, binding -> assertEquals(if (i == 17) 0 else 1, binding.row.reinflations) }
   }
 
   @Test fun retirementCanClearDuringNativeRebindWithoutLockingOutItsThread() = onMain {
