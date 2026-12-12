@@ -151,3 +151,9 @@ dimming switch on 0330. The [icon storage measurements](builtin-icon-storage-v2.
 document an intermediate build, so the notes describe the packaging improvement
 without quoting a final APK size. The [wallpaper preset checks](hyperos-wallpaper-presets.md)
 cover migration from 1.21.0 and repeated light/dark switches.
+
+## 1.23.0 (in development)
+
+Use `v1.22.0..HEAD` for the full 1.23.0 change history until release.
+This includes the device validation and contributor guidance, Gradle 9.9.4
+and build logic migrations committed before the version prefix changed.
