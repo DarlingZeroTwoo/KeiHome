@@ -27,6 +27,21 @@ import org.junit.Test
 import os.kei.hyper.home.data.LauncherGlassStyle
 
 class NativeMonetClientTest {
+  @Test fun persistentReadinessRequiresAnExactLiveConfirmation() {
+    val caps = NativeMonetProtocol.PERSISTENT_CHANNEL_CAPABILITY or 1
+    val output = ByteArrayOutputStream()
+    fun confirm(reply: ByteArray, current: Boolean = true) =
+      NativeMonetProtocol.confirmCapabilities(ByteArrayInputStream(reply), output, caps, {}, { current })
+    confirm(ack())
+    assertArrayEquals(words(magic, 1, 0x50494e47, caps, 0, 0), output.toByteArray())
+    output.reset()
+    assertThrows(java.io.IOException::class.java) { confirm(ack(), false) }
+    assertEquals(0, output.size())
+    for (invalid in listOf(words(magic, 1, 1), words(magic, 2, 0), words(0, 1, 0), ByteArray(0))) {
+      assertThrows(java.io.IOException::class.java) { confirm(invalid) }
+    }
+  }
+
   @Test fun independentGlassEncodesAllNinePoliciesAndRequiresBothCapabilitiesBeforeWriting() {
     for (dock in 0..2) for (search in 0..2) {
       val policy = dock or (search shl 2)

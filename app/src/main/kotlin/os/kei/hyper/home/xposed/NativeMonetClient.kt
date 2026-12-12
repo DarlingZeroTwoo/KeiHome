@@ -237,7 +237,7 @@ internal class NativeMonetClient {
 
   fun isDockGlassAvailable(context: Context): Boolean = execute(context, LauncherBridgeCommand.ProbeDockGlass)
 
-  /** Authenticate a fresh greeting without sending a policy request. */
+  /** Require a new greeting or a live capability confirmation without publishing policy. */
   fun isAvailable(context: Context): Boolean = execute(context, LauncherBridgeCommand.ProbeMonet)
 
   fun executeForProcess(
@@ -345,7 +345,6 @@ internal class NativeMonetClient {
     }
 
     private fun exchangeWithLauncher(): Boolean {
-      if (command.isProbeOnly) detachSession()?.let { NativeMonetSocketBroker.release(it.lease) }
       val target = NativeMonetLauncherIdentity.resolve(context)
       val parked = detachSession()
       if (parked != null) {
@@ -397,6 +396,16 @@ internal class NativeMonetClient {
             acquired.target.uid, request, beforeIo, isCurrent, onFailure, ::markWriteAttempt,
             command.readinessCapability, { greeting = NativeMonetGreeting(acquired.process, it) },
             command.allowDockOnlyGlassFallback)
+        } else if (command.isProbeOnly) {
+          stage = "native capability confirmation"
+          val caps = parked.greeting.capabilities
+          // A rejection (including older payloads), EOF or a changed capability
+          // set retires this lease. The ordinary one-reconnect path reads a new greeting.
+          NativeMonetProtocol.confirmCapabilities(connection.inputStream, connection.outputStream,
+            caps, beforeIo, isCurrent)
+          greeting = parked.greeting
+          NativeMonetProtocol.exchangeOnEstablished(connection.inputStream, connection.outputStream,
+            caps, null, beforeIo, isCurrent, onFailure, readinessCapability = command.readinessCapability)
         } else {
           stage = "native policy ACK"
           greeting = parked.greeting
@@ -828,6 +837,24 @@ internal object NativeMonetProtocol {
     // The lease can be retired or its foreground user replaced while the native side ACKs.
     // Keep this check in the protocol so callers cannot treat that ACK as a current publication.
     return if (isCurrentTarget()) true else reject("launcher changed after policy ACK")
+  }
+
+  fun confirmCapabilities(
+    input: InputStream,
+    output: OutputStream,
+    capabilities: Int,
+    beforeIo: () -> Unit,
+    isCurrentTarget: () -> Boolean,
+  ) {
+    if (!LauncherRuntimeCapabilities.isValid(capabilities) ||
+      capabilities and PERSISTENT_CHANNEL_CAPABILITY == 0 || !isCurrentTarget()
+    ) throw IOException("stale persistent launcher")
+    beforeIo()
+    output.write(header(0x50494e47, capabilities, 0, 0).array())
+    beforeIo()
+    output.flush()
+    val ack = readWords(input, 3, beforeIo)
+    if (ack[0] != MAGIC || ack[1] != VERSION || ack[2] != 0) throw IOException("capabilities changed")
   }
 
   private fun header(

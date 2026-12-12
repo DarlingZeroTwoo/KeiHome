@@ -589,7 +589,16 @@ bool CommitBgThreadPriorityCommand(PolicyState* state, const RequestHeader& head
     return true;
 }
 
+// A status probe on an authenticated persistent lease. This does not publish
+// policy, allocate decode scratch, or renew any deadline.
+constexpr uint32_t kConfirmCapabilities = 0x50494e47u;
+bool ValidateConfirmation(const RequestHeader& h) {
+    return h.background == 0u && h.count == 0u &&
+           (h.foreground & kNativePersistentChannelCapability) != 0u;
+}
+
 constexpr CommandSpec kCommandSpecs[] = {
+    {kConfirmCapabilities, kNativePersistentChannelCapability, ValidateConfirmation, nullptr},
     {0u, kNativeMonetCapability, ValidateMonetDisable, nullptr},
     {1u, kNativeMonetCapability, ValidateMonetPublish, nullptr},
     {kNativeThemeMaterialsCommand, kNativeThemeMaterialsCapability, ValidateThemeMaterials,
@@ -627,6 +636,22 @@ bool DispatchRequest(PolicyState* state, Reader read_exactly, Clock now_before_d
     if (!ReadRequestHeader(read_exactly, &header)) return false;
     const CommandSpec* spec = FindCommandSpec(header.flags);
     if (spec == nullptr) return false;
+    if (header.flags == kConfirmCapabilities) {
+        const uint64_t now = now_before_deadline();
+        if (!now) return false;
+        MaintainPolicy(state, now);
+        if (header.foreground != GreetingCapabilities()) return false;
+#if defined(__ANDROID__)
+        // Single channel worker. Record the first reuse only, never a line per probe.
+        static bool confirmed = false;
+        if (!confirmed) {
+            __android_log_print(ANDROID_LOG_INFO, "KeiHomeMonet",
+                    "persistent capability confirmation accepted");
+            confirmed = true;
+        }
+#endif
+        return true;
+    }
     if (spec->commit != nullptr) {
         const uint64_t now = now_before_deadline();
         if (now == 0u) return false;

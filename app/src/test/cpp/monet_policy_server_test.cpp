@@ -1304,6 +1304,22 @@ int main() {
     TestIdleWithoutServiceStaysNull();
     TestWireAndLimits();
     __atomic_store_n(&kh_monet_installed, 1u, __ATOMIC_RELEASE);
+    {
+        PolicyState state{};
+        __atomic_store_n(&kh_launcher_labels_installed, 1u, __ATOMIC_RELEASE);
+        const auto caps = GreetingCapabilities();
+        const auto now = NowNs();
+        state.labels_expires_at = now + 1000000000u;
+        const auto expires = state.labels_expires_at;
+        for (int i = 0; i < 20; ++i)
+            assert(ApplyRequest(&state, Request(kConfirmCapabilities, caps, 0, {}), now));
+        assert(!ApplyRequest(&state, Request(kConfirmCapabilities, caps ^ 2u, 0, {}), now));
+        assert(!ApplyRequest(&state, Request(kConfirmCapabilities, caps, 1, {}), now));
+        assert(!ApplyRequest(&state, Request(kConfirmCapabilities, caps, 0, {"app.test"}), now));
+        assert(!ApplyRequest(&state, Request(kConfirmCapabilities, caps, 0, {}), 0));
+        assert(state.labels_expires_at == expires && !kh_monet_policy && !state.retired);
+        __atomic_store_n(&kh_launcher_labels_installed, 0u, __ATOMIC_RELEASE);
+    }
     TestTintEnableHistory();
     assert(GreetingCapabilities() == (kNativeMonetCapability | kNativePersistentChannelCapability));
     TestKeepaliveUnderRetirementPressure();
