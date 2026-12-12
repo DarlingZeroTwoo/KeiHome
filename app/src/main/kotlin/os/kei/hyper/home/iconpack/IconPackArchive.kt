@@ -17,6 +17,7 @@ internal data class IconPackArchiveIndex(
   val notices: Set<IconPackNotice> = emptySet(),
   val directives: List<IconPackDirective> = emptyList(),
   val nativeIconsSha256: String? = null,
+  val nativeRenderRevision: String? = null,
 )
 
 /** ZIP entries are inspected in place, never extracted using their names. Only MTZ's exact
@@ -402,7 +403,11 @@ internal class IconPackArchive(private val limits: IconPackLimits = IconPackLimi
       val description = metadata?.let {
         IconPackDescription(title = it.title, author = it.author, version = it.version)
       } ?: IconPackDescription()
-      return IconPackArchiveIndex(IconPackFormat.MIUI_ICONS, entries, description = description, notices = notices)
+      // Derived on every inspection, including cache hits for previously imported originals.
+      val revision = if (paths.any(NativeIconShapeConfig::isLegacyStyleAsset) &&
+        !NativeIconShapeConfig.source(zip).legacy) "mixed-layer-mask-1" else null
+      return IconPackArchiveIndex(IconPackFormat.MIUI_ICONS, entries, description = description,
+        notices = notices, nativeRenderRevision = revision)
     }
   }
 

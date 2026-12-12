@@ -117,9 +117,11 @@ internal fun computeIconPackBuildFingerprint(
   extraIconStyle: os.kei.hyper.home.iconpack.ExtraIconStyle =
     os.kei.hyper.home.iconpack.ExtraIconStyle.DEFAULT,
   dynamicIconIdleRate: Boolean = false,
+  nativeRenderRevision: String? = null,
 ): String {
   val payload = buildString {
     append("base=").append(SystemIconFallback.baseSourceId(baseSourceId)).append('\n')
+    nativeRenderRevision?.let { append("nativeRender=").append(it).append('\n') }
     append("appearance=").append(appearance.name).append('\n')
     append("fallback=").append(fallback.name).append('\n')
     append("perfect=").append(perfectSourceHash.orEmpty()).append('\n')

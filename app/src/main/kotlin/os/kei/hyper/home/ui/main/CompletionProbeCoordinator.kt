@@ -140,6 +140,7 @@ internal data class BuildFingerprintBase(
     } else appearance.staticAppearanceIcons
     return computeIconPackBuildFingerprint(
       baseSourceId = baseSourceId,
+      nativeRenderRevision = policyPack?.nativeRenderRevision,
       appearance = resolvedAppearance,
       fallback = fallback,
       perfectSourceHash = perfectSourceHash,
@@ -656,6 +657,7 @@ internal class CompletionProbeCoordinator(
     } else selected.staticAppearanceIcons
     computeIconPackBuildFingerprint(
       baseSourceId = baseSourceId,
+      nativeRenderRevision = pack?.nativeRenderRevision,
       appearance = appearance,
       fallback = selected.systemIconFallback,
       perfectSourceHash = perfectHash,
