@@ -183,7 +183,7 @@ across preview, export, and runtime snapshot consumers:
 - `IconMaskPolicy.clipIfExceeds` replaces `canvas.clipPath(...)` in preview,
   export, dynamic Clock/Calendar assets, and `PublishedExtraIcons.composeLayeredDay`
   with single-pass destination alpha clipping (`ColorSpace` preserved).
-- `NativeIconShapeConfig.hasLegacyStyle` guards `PublishedGenericMonet`,
+- `NativeIconShapeConfig.usesLegacyStyle` guards `PublishedGenericMonet`,
   `SurfaceIconSnapshotRenderer`, `CurrentIconPreviewRepository`, and
   `IconPackExporter` so `transform_config.xml` alone determines whether an
   external mask is applied.
@@ -202,6 +202,36 @@ The installed-app scan fingerprints both `overlayPaths` and `resourceDirs` from 
 `ApplicationInfo.dump` output. The effective sequence starts with `overlayPaths`, followed by legacy
 paths that were absent there. Priority changes and fabricated overlay paths therefore participate in
 the disk key. Each profile scan shares file metadata reads across packages for that scan only.
+
+### Mixed native MTZ and icons ZIP archives
+
+[PerfectIconsPacker IconArchives.kt](https://github.com/YifePlayte/PerfectIconsPacker/blob/f91ec957284400d5a28780410a800da20bd0df88/app/src/main/java/io/github/perfecticons/domain/build/IconArchives.kt)
+writes background and foreground to sibling `0.png` and `1.png` resources.
+The 20261210-204122 HyperOS 4 sample (MTZ SHA-256
+`e0013c56afe8f3e41aa61b4f872eaae3725ea94c533b4989da17d4b6c8e0b54b`)
+also contains flat PNGs, dynamic packages, four fallback style assets and
+a complete `IconTransform`. Its nested module hashes to
+`6507ecb0abed0a46648b724202a39974d956cd75cbfe046dd420c0ce4e79d310`.
+
+- The b1191 packaging error `Unsupported static layer resource` came from
+  applying component-name checks to all static resource directories.
+  Preserve paired single resource IDs such as `Wenet` and `sym_def_app_icon`
+  without promoting them to application targets. Continue validating both
+  images and every dynamic module.
+- A style PNG alone cannot disable an explicit layer mask. Require a sibling
+  pair and a simple, unique set of Config elements with SupportLayerIcon true
+  and a nonempty ConfigIconMask. Leave legacy-only, incomplete and filter
+  programs on their existing path. Off preserves authored XML. Auto fills
+  missing contracts. Both keep this sample's mask. Composite the layers
+  before clipping, preserving the original pair for native consumers.
+- Set `KEIHOME_MIXED_LAYER_MTZ` to the original file for
+  `MixedNativePackFixtureTest`. Both archive forms yield 2,480 entries,
+  2,479 with native day layers. The test covers storage, index, admission and
+  shape policy. It does not exercise Android rasterization or publication.
+- On pandora compare the imported list and detail thumbnails in Auto and Off,
+  then apply and inspect the same apps in the sidebar and launcher. Check
+  pending vs published settings separately and restore the initial selection.
+  Device acceptance remains open.
 
 ## Monet coverage and application
 
