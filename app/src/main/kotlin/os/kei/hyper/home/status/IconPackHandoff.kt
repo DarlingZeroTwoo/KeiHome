@@ -821,6 +821,7 @@ internal object IconPackHandoffs {
                 }
               }
               val limits = repository.archiveLimits
+              if (isNative) PublishedQuietLayers.prepare(overlay) { caller.ensureActive() }
               val mamlPaths = MamlNonAsciiPathVerifier.verifyAndRepair(
                 overlay,
                 maxEntryBytes = limits.maxEntryBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),

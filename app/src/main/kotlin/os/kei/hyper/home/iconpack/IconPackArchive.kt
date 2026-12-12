@@ -251,6 +251,7 @@ internal class IconPackArchive(private val limits: IconPackLimits = IconPackLimi
   private fun nativeIndex(file: File, paths: Set<String>, part: IconArchivePart, check: () -> Unit): IconPackArchiveIndex {
     val variants = linkedMapOf<String, MutableList<IconArchiveVariant>>()
     val staticLayers = linkedMapOf<Pair<String, Boolean>, MutableList<List<IconArchiveVariant>>>()
+    var quietPlate = false
     val layerSnapshots = linkedMapOf<Pair<String, Boolean>, IconPackArtwork.Archive>()
     val fancySnapshots = linkedMapOf<Pair<String, Boolean>, IconPackArtwork.Archive>()
     val pairedDarkFallbacks = linkedMapOf<String, IconPackArtwork.Archive>()
@@ -337,6 +338,7 @@ internal class IconPackArchive(private val limits: IconPackLimits = IconPackLimi
           val base = path.removeSuffix("config.xml")
           val qualifiers = IconResourceQualifiers("drawable-nodpi",
             night = if (night) IconNightMode.DARK else IconNightMode.ANY, densityDpi = 0)
+          if (config.layers.first() == "0" && "0" in config.quietOnly) quietPlate = true
           val manifests = config.layers.map { base + it + "/fancy/manifest.xml" }
           var snapshot: IconPackArtwork.Archive? = null
           var firstFailure: IconPackException? = null
@@ -407,7 +409,8 @@ internal class IconPackArchive(private val limits: IconPackLimits = IconPackLimi
       val revision = if (paths.any(NativeIconShapeConfig::isLegacyStyleAsset) &&
         !NativeIconShapeConfig.source(zip).legacy) "mixed-layer-mask-1" else null
       return IconPackArchiveIndex(IconPackFormat.MIUI_ICONS, entries, description = description,
-        notices = notices, nativeRenderRevision = revision)
+        notices = notices, nativeRenderRevision = if (quietPlate) listOfNotNull(revision, "quiet-plate-1").joinToString(":")
+        else revision)
     }
   }
 
