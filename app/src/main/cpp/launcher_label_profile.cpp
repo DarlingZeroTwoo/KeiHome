@@ -7,6 +7,7 @@
 namespace {
 using LabelWord = kh::arm64::WordMask;
 #include "launcher_label_patterns.inc"
+#include "launcher_appearance_patterns.inc"
 #include "launcher_label_variants.inc"
 #include "launcher_label_wrapper_patterns.inc"
 bool Reject(const char** why, const char* text) { if (why) *why = text; return false; }
@@ -446,6 +447,20 @@ bool ResolveLauncherLabels(const IconHighlightImage& source, LauncherLabelProfil
             !p.ltr_slot || p.width_field != 0x2b || !p.source_width_field ||
             !NoInteriorBranches(im, patch_starts, sizeof(patch_starts) / sizeof(*patch_starts)))
         return Reject(why, "unsupported label fields/patch ingress");
+    // Optional group: never substitute for the inherited label proof on older images.
+    // Only branch between the two native arms. Keep all controller reads and authored layers.
+    const auto title = Call(im, p.builder + 0xf4);
+    if (title && Matches(im, title, kTitleColor)) {
+        const auto adaptive = Find(im, kAdaptiveMask);
+        const auto big = Find(im, kBigStyle);
+        const auto clip = big ? Call(im, big + 0xc4) : 0;
+        if (adaptive && big && clip && Matches(im, clip, kBigClip) &&
+                Call(im, adaptive + 0x3c) && Call(im, big + 0x134)) {
+            p.title_color_gate = title + 0x4c;
+            p.adaptive_mask_gate = adaptive + 0x34;
+            p.big_clip_gate = big + 0xbc;
+        }
+    }
     p.after_text_init = max_lines;
     for (size_t at = p.builder + 0x300; at < p.builder + 0x600; at += 4) {
         const size_t target = Call(im, at);

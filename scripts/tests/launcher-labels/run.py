@@ -60,6 +60,12 @@ def main():
         (args.output / f"{path.parent.name}-resolver.log").write_text(completed.stdout + completed.stderr)
         row = dict(pair.split("=") for pair in completed.stdout.splitlines()[0].split())
         image = Image(path)
+        if path.parent.name == "1029":
+            for key, name, delta in (("titleGate", "ShortcutIconWidget.getTextColor", 0x4c),
+                                     ("adaptiveGate", "AdaptiveIconDrawable._resolveThemeMask", 0x34),
+                                     ("bigGate", "BigIconDesktopStyle.wrap", 0xbc)):
+                [(start, _)] = image.syms[name]
+                assert int(row[key], 16) == start + delta, (key, row[key])
         oracles = ROLES | ({"wrapper": "AospMarqueeTextState.build",
                             "wrapperType": "AospMarqueeTextState.didUpdateWidget"}
                            if int(row["wrapper"], 16) else

@@ -25,6 +25,17 @@ int main(int argc, char** argv) {
     const IconHighlightImage image{bytes.data(), bytes.size(), ranges.data(), ranges.size()};
     LauncherLabelProfile p{}; const char* why = nullptr;
     if (!ResolveLauncherLabels(image, &p, &why)) { fprintf(stderr, "Rejected: %s\n", why); return 1; }
+    if (p.title_color_gate) {
+        for (size_t site : {p.title_color_gate, p.big_clip_gate, p.adaptive_mask_gate}) {
+            const uint32_t old = u32(site);
+            uint32_t nop = 0xd503201fu;
+            memcpy(bytes.data()+site, &nop, 4);
+            LauncherLabelProfile fallback{};
+            if (!ResolveLauncherLabels(image,&fallback,&why) || fallback.title_color_gate) return 1;
+            memcpy(bytes.data()+site,&old,4);
+        }
+    }
+    printf("titleGate=%zx adaptiveGate=%zx bigGate=%zx ",p.title_color_gate,p.adaptive_mask_gate,p.big_clip_gate);
     printf("builder=%zx lines=%zx measure=%zx ctor=%zx alloc=%zx textCid=%u sizeCid=%u marqueeTag=%x "
            "grid=%x source=%d text=%d style=%d widget=%d line=%d after=%zx textAlloc=%zx "
            "width=%x sourceWidth=%x ltr=%x event=%zx logger=%zx font=%zx "

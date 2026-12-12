@@ -28,7 +28,7 @@ def linked_template(path):
         for segment in elf.iter_segments():
             if segment["p_type"] == "PT_LOAD" and segment["p_vaddr"] <= begin < end <= segment["p_vaddr"] + segment["p_filesz"]:
                 stream.seek(segment["p_offset"] + begin - segment["p_vaddr"])
-                return stream.read(end-begin), {n: syms["kh_label_"+n]-begin for n in ("pre", "post", "lines", "refresh", "page_post", "page_replay", "fade", "cache_post", "factory_one", "factory_two", "config")}
+                return stream.read(end-begin), {n: syms["kh_label_"+n]-begin for n in ("pre", "post", "lines", "refresh", "page_post", "page_replay", "fade", "cache_post", "factory_one", "factory_two", "config", "title", "adaptive", "big")}
     raise AssertionError("bridge not in one file-backed ELF range")
 
 
@@ -489,6 +489,29 @@ def main():
     parser.add_argument("--resolver", required=True); parser.add_argument("launchers", nargs="+")
     args = parser.parse_args(); template, entries = linked_template(args.payload)
     total = 0
+    for name, register in (("title", 2), ("adaptive", 1), ("big", 3)):
+        for native in (0, 16):
+            for options in range(16):
+                if options & 3 == 3:
+                    continue
+                u = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+                for base in (BRIDGE, POLICY, END):
+                    u.mem_map(base, 0x1000)
+                u.mem_write(BRIDGE, template)
+                u.mem_write(POLICY, struct.pack("<I", options))
+                u.mem_write(BRIDGE+entries["config"]+376, struct.pack("<8Q", POLICY,
+                    *(END+i*4 for i in range(7))))
+                u.reg_write(X[register], native)
+                u.reg_write(ar.UC_ARM64_REG_NZCV, 0xb0000000)
+                u.hook_add(UC_HOOK_CODE, lambda cpu, pc, size, data: cpu.emu_stop(), begin=END, end=END+32)
+                u.emu_start(BRIDGE+entries[name], END+32, count=20)
+                # Stop at the selected native continuation, before its first instruction.
+                choice = {"title": (0 if options&1 else 1 if options&2 else int(not native)),
+                          "adaptive": (4 if options&4 else 3 if native else 2),
+                          "big": (6 if options&8 or native else 5)}[name]
+                assert u.reg_read(ar.UC_ARM64_REG_PC) == END+4*choice
+                assert u.reg_read(X[register]) == native and u.reg_read(ar.UC_ARM64_REG_NZCV) == 0xb0000000
+                total += 1
     for path in args.launchers:
         row = subprocess.check_output([args.resolver, path], text=True).splitlines()[0]
         decimal = {"textCid", "sizeCid", "source", "text", "style", "widget", "line", "cellRoot", "cellResult", "prefixRoot", "cacheRoot", "shortcutCid", "factoryRoot"}

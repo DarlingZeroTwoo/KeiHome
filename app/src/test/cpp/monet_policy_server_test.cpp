@@ -1320,6 +1320,20 @@ int main() {
         assert(state.labels_expires_at == expires && !kh_monet_policy && !state.retired);
         __atomic_store_n(&kh_launcher_labels_installed, 0u, __ATOMIC_RELEASE);
     }
+    {
+        PolicyState state{};
+        kh_launcher_labels_installed = 1;
+        assert(!ApplyRequest(&state, Request(kNativeLauncherLabelsCommand, 0, 4, {}), 10));
+        kh_appearance_installed = 1;
+        for (unsigned i=0;i<17;++i) {
+            const bool valid = i < 16 && (i&3) != 3;
+            assert(ApplyRequest(&state, Request(kNativeLauncherLabelsCommand, 0, i, {}), 10) == valid);
+            if (valid) assert(kh_appearance_options == i);
+        }
+        MaintainPolicy(&state, state.labels_expires_at);
+        assert(!kh_appearance_options && !kh_launcher_label_mode);
+        kh_appearance_installed = kh_launcher_labels_installed = 0;
+    }
     TestTintEnableHistory();
     assert(GreetingCapabilities() == (kNativeMonetCapability | kNativePersistentChannelCapability));
     TestKeepaliveUnderRetirementPressure();

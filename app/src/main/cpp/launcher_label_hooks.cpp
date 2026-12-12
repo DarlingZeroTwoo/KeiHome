@@ -9,7 +9,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-extern "C" const uint8_t kh_label_template[], kh_label_pre[], kh_label_post[], kh_label_lines[],
+extern "C" const uint8_t kh_label_title[], kh_label_adaptive[], kh_label_big[], kh_label_template[], kh_label_pre[], kh_label_post[], kh_label_lines[],
         kh_label_config[], kh_label_end[], kh_label_refresh[], kh_label_page_post[], kh_label_page_replay[], kh_label_fade[], kh_label_cache_post[], kh_label_factory_one[], kh_label_factory_two[];
 namespace {
 uint32_t installed = 0;
@@ -57,7 +57,7 @@ bool InstallLauncherLabelsForVerifiedImage(const VerifiedDartImage& loaded,
     const size_t bytes = size_t(kh_label_end - kh_label_template);
     const size_t config = size_t(kh_label_config - kh_label_template);
     if (queried < 4096 || queried > 65536 || (queried & (queried-1)) || bytes > size_t(queried) ||
-            config + 376 != bytes) return Reject("bridge ABI");
+            config + 440 != bytes) return Reject("bridge ABI");
     auto* bridge = static_cast<uint8_t*>(AllocateNear(loaded.base + p.allocation_call,
             loaded.base + p.refresh_call, loaded.base + p.cell_call + 4,
             p.fade_call ? loaded.base + p.fade_call : 0, size_t(queried)));
@@ -83,8 +83,13 @@ bool InstallLauncherLabelsForVerifiedImage(const VerifiedDartImage& loaded,
         loaded.base + p.cache_post, uint64_t(int64_t(p.cache_root)), p.shortcut_cid, p.drag_tag,
         loaded.base + p.factory_post[0], loaded.base + p.factory_post[1], uint64_t(int64_t(p.factory_root)), p.shortcut_tag,
         uint64_t(p.marquee_wrapper_build != 0),
+        reinterpret_cast<uintptr_t>(&kh_appearance_options),
+        loaded.base+p.title_color_gate+4, loaded.base+p.title_color_gate+0x38,
+        loaded.base+p.adaptive_mask_gate+4, loaded.base+p.adaptive_mask_gate+0x20,
+        loaded.base+p.adaptive_mask_gate+0x4c,
+        loaded.base+p.big_clip_gate+4, loaded.base+p.big_clip_gate+0x58,
     };
-    static_assert(sizeof(data) == 376);
+    static_assert(sizeof(data) == 440);
     memcpy(bridge + config, data, sizeof(data));
     memcpy(bridge + (kh_label_page_replay - kh_label_template), p.cell_replay, sizeof(p.cell_replay));
     __builtin___clear_cache(reinterpret_cast<char*>(bridge), reinterpret_cast<char*>(bridge) + bytes);
@@ -147,6 +152,24 @@ bool InstallLauncherLabelsForVerifiedImage(const VerifiedDartImage& loaded,
         const uint32_t jump = 0x14000000u | (uint32_t(d/4) & 0x3ffffffu);
         if (PatchArm64Instruction(reinterpret_cast<void*>(loaded.base + p.factory_post[i]),
                 p.factory_expected[i], jump) != kHookSuccess) return Reject("factory return transaction");
+    }
+    if (p.title_color_gate) {
+        const size_t gates[] = {p.title_color_gate, p.adaptive_mask_gate, p.big_clip_gate};
+        const uint8_t* targets[] = {kh_label_title, kh_label_adaptive, kh_label_big};
+        bool complete = true;
+        for (unsigned i=0; i<3; ++i) {
+            const auto delta = int64_t(reinterpret_cast<uintptr_t>(bridge + (targets[i]-kh_label_template))) -
+                               int64_t(loaded.base + gates[i]);
+            if (delta < -0x8000000 || delta >= 0x8000000) { complete = false; break; }
+            memcpy(&original, image.base + gates[i], 4);
+            const auto jump = 0x14000000u | (uint32_t(delta / 4) & 0x3ffffffu);
+            if (PatchArm64Instruction(reinterpret_cast<void*>(loaded.base + gates[i]), original, jump) != kHookSuccess) {
+                complete = false;
+                break;
+            }
+        }
+        // Partial installs continue along their original branch until all three are proven.
+        if (complete) __atomic_store_n(&kh_appearance_installed, 1u, __ATOMIC_RELEASE);
     }
     __atomic_store_n(&kh_launcher_labels_installed, 1u, __ATOMIC_RELEASE);
     __atomic_store_n(&installed, 2u, __ATOMIC_RELEASE);

@@ -47,6 +47,7 @@ uint32_t kh_theme_materials_installed = 0u;
 uint32_t kh_theme_materials_enabled = 0u;
 uint32_t kh_launcher_labels_installed = 0u;
 uint32_t kh_launcher_label_mode = 0u;
+uint32_t kh_appearance_installed = 0u, kh_appearance_options = 0u;
 uint64_t kh_launcher_label_revision = 0u;
 uint64_t kh_launcher_label_notified = 0u;
 uint32_t kh_dock_glass_installed = 0u;
@@ -167,7 +168,9 @@ uint32_t InstalledCapabilities() {
             ? kNativeRecentsWhiteBackingCapability : 0u;
     const uint32_t label_badge_dimming = __atomic_load_n(&kh_label_badge_dimming_installed, __ATOMIC_ACQUIRE)
             ? kNativeLabelBadgeDimmingCapability : 0u;
-    return label_badge_dimming | monet | materials | labels | dock | glass | wallpaper_reconnect |
+    const uint32_t appearance = labels && __atomic_load_n(&kh_appearance_installed, __ATOMIC_ACQUIRE)
+            ? kAppearanceCapability : 0u;
+    return appearance | label_badge_dimming | monet | materials | labels | dock | glass | wallpaper_reconnect |
             icon_dimming | maml_zip_share | maml_zip_release | bg_thread_priority |
             recents_white_backing;
 }
@@ -224,7 +227,8 @@ bool ValidateThemeMaterials(const RequestHeader& h) {
     return h.foreground <= 1u && h.background == 0u && h.count == 0u;
 }
 bool ValidateLauncherLabels(const RequestHeader& h) {
-    return h.foreground <= 2u && h.background == 0u && h.count == 0u;
+    return h.foreground <= 2u && h.count == 0u && h.background <= 15u &&
+           (h.background & 3u) != 3u && (!h.background || (InstalledCapabilities() & kAppearanceCapability));
 }
 bool ValidateDockGlass(const RequestHeader& h) {
     return h.foreground <= 1u && h.background <= kNativeDockGlassMaxCornerQ8 &&
@@ -359,8 +363,9 @@ void PublishPolicy(PolicyState* state, PolicyAllocation* next) {
     ReclaimDrainedPolicies(state);
 }
 
-void SetLauncherLabelMode(uint32_t mode) {
-    if (__atomic_exchange_n(&kh_launcher_label_mode, mode, __ATOMIC_ACQ_REL) != mode)
+void SetLauncherLabelMode(uint32_t mode, uint32_t options = 0) {
+    const auto previous = __atomic_exchange_n(&kh_appearance_options, options, __ATOMIC_ACQ_REL);
+    if (__atomic_exchange_n(&kh_launcher_label_mode, mode, __ATOMIC_ACQ_REL) != mode || previous != options)
         __atomic_fetch_add(&kh_launcher_label_revision, uint64_t{1}, __ATOMIC_ACQ_REL);
 }
 
@@ -524,9 +529,9 @@ bool CommitThemeMaterialsCommand(PolicyState* state, const RequestHeader& header
 }
 
 bool CommitLauncherLabelsCommand(PolicyState* state, const RequestHeader& header, uint64_t now) {
-    state->labels_expires_at = header.foreground
+    state->labels_expires_at = (header.foreground || header.background)
             ? now + uint64_t{kNativeMonetExpiryMs} * kNanosecondsPerMs : 0u;
-    SetLauncherLabelMode(header.foreground);
+    SetLauncherLabelMode(header.foreground, header.background);
     return true;
 }
 

@@ -568,8 +568,49 @@ kh_label_lines:
     ldp x29, x30, [x15], #16
     ret
 
+// Optional appearance branches preserve NZCV and all live Dart registers.
+// Only x16/x17 are scratch. Both destinations remain in the OEM method.
+    .global kh_label_title, kh_label_adaptive, kh_label_big
+    .hidden kh_label_title, kh_label_adaptive, kh_label_big
+kh_label_title:
+    hint #38
+    adr x17, kh_label_config
+    ldr x16, [x17, #376]
+    ldar w16, [x16]
+    tbnz w16, #0, 1f
+    tbnz w16, #1, 2f
+    tbz w2, #4, 2f
+1:  ldr x16, [x17, #384]
+    br x16
+2:  ldr x16, [x17, #392]
+    br x16
+kh_label_adaptive:
+    hint #38
+    adr x17, kh_label_config
+    ldr x16, [x17, #376]
+    ldar w16, [x16]
+    tbnz w16, #2, 3f
+    tbnz w1, #4, 4f
+    ldr x16, [x17, #400]
+    br x16
+3:  ldr x16, [x17, #416]
+    br x16
+4:  ldr x16, [x17, #408]
+    br x16
+kh_label_big:
+    hint #38
+    adr x17, kh_label_config
+    ldr x16, [x17, #376]
+    ldar w16, [x16]
+    tbnz w16, #3, 5f
+    tbnz w3, #4, 5f
+    ldr x16, [x17, #424]
+    br x16
+5:  ldr x16, [x17, #432]
+    br x16
+
     .balign 8
 kh_label_config:
-    .zero 376
+    .zero 440
 kh_label_end:
     .section .note.GNU-stack,"",%progbits
