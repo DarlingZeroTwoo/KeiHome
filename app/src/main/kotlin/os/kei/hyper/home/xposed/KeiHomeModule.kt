@@ -250,6 +250,8 @@ class KeiHomeModule : XposedModule() {
     )
     checkNotNull(loader) { "System-server class loader unavailable during hook handoff" }
     installSystemServerHooks(loader, savedState, param.oldHookHandles, true)
+    log(Log.INFO, "KeiHomeRetirement", "System-server icon refresh hooks installed after API 102 handoff " +
+      BuildConfig.VERSION_NAME)
     reloadState.startMaintenance()
   }
 

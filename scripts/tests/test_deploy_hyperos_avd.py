@@ -15,7 +15,7 @@ spec.loader.exec_module(deploy)
 
 OLD = "/data/adb/lspd/log/modules_old.log"
 NEW = "/data/adb/lspd/log/modules_new.log"
-ACK = "[os.kei.hyper.home,KeiHomeIconRefresh,x] System-server icon refresh hooks installed"
+ACK = "(system)[os.kei.hyper.home,KeiHomeIconRefresh,x] System-server icon refresh hooks installed"
 
 
 class ModuleLogDeltaTest(unittest.TestCase):
@@ -71,6 +71,8 @@ class ModuleLogDeltaTest(unittest.TestCase):
                 self.assertFalse(deploy.java_reconciliation_complete("\n".join(rows)))
                 rows.append(self.handoff(host, event))
         self.assertTrue(deploy.java_reconciliation_complete("\n".join(rows)))
+        rows[0] = ACK.replace("(system)", "(com.android.systemui)")
+        self.assertFalse(deploy.java_reconciliation_complete("\n".join(rows)))
 
     def test_other_module_acknowledgements_cannot_confirm_our_handoff(self):
         rows = [ACK] + [self.handoff(host, event).replace("os.kei.hyper.home", "another.module")

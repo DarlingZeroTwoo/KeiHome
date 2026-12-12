@@ -237,7 +237,8 @@ def java_reconciliation_complete(delta):
             return False
         if not any(" adopted pending=" in line for line in retirement):
             return False
-    return any("System-server icon refresh hooks installed" in line for line in own)
+    return any(f"(system)[{PACKAGE}," in line and
+               "System-server icon refresh hooks installed" in line for line in own)
 
 
 class ProcessUnavailable(RuntimeError):
