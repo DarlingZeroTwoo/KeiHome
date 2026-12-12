@@ -18,6 +18,8 @@ internal data class LauncherLabelUiState(
   val pending: LauncherLabelMode? = null,
   val saving: Boolean = false,
   val failed: Boolean = false,
+  val options: Int = 0,
+  val pendingOptions: Int? = null,
   val unavailable: Boolean = false,
 )
 
@@ -33,7 +35,10 @@ internal class LauncherLabelSettings(
   private val mutex = Mutex()
   private val saves = DesktopSettingSaveQueue<LauncherLabelMode>(scope, mutex, inScope)
 
+  private val appearances = DesktopSettingSaveQueue<Int>(scope, mutex, inScope)
+
   fun reset() {
+    appearances.reset()
     saves.reset()
     state.value = LauncherLabelUiState()
   }
@@ -43,12 +48,30 @@ internal class LauncherLabelSettings(
     if (!inScope() || state.value.saving || state.value.pending != null) return@withLock
     try {
       val choice = LauncherLabelPreferences.read(service)
-      if (FrameworkConnection.service.value === service) state.update { if (it.saving) it else LauncherLabelUiState(saved = choice) }
+      val options = LauncherLabelPreferences.readOptions(service)
+      if (FrameworkConnection.service.value === service) state.update {
+        if (it.saving) it else LauncherLabelUiState(saved = choice, options = options)
+      }
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (_: UnsupportedOperationException) {
       if (FrameworkConnection.service.value === service) state.update { if (it.saving) it else it.copy(unavailable = true) }
     } catch (_: Exception) {
       if (FrameworkConnection.service.value === service) state.update { if (it.saving) it else it.copy(failed = true) }
+    }
+  }
+
+  fun saveAppearance(options: Int) {
+    if (state.value.unavailable) return
+    appearances.enqueue(options,
+      onQueued = { state.update { it.copy(pendingOptions = options, saving = true, failed = false) } },
+      onFailed = { _ -> state.update { it.copy(failed = true) } },
+      onFinished = { state.update { it.copy(saving = false) } },
+    ) { service, target, batch ->
+      LauncherLabelPreferences.saveOptions(service, target)
+      if (batch.isCurrent()) {
+        state.update { it.copy(options = target, pendingOptions = batch.queuedChoice, failed = false) }
+        onSaved()
+      }
     }
   }
 

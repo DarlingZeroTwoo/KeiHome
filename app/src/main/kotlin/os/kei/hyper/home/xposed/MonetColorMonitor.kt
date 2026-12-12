@@ -145,7 +145,7 @@ internal class MonetColorMonitor(
         key == LauncherPerformancePreferences.KEY_BG_THREAD_PRIORITY -> Material.BG_PRIORITY
         key == LauncherPerformancePreferences.KEY_MAML_ZIP_SHARE -> Material.ZIP_SHARE
         key == LauncherPerformancePreferences.KEY_MAML_ZIP_RELEASE -> Material.ZIP_RELEASE
-        key == LauncherLabelPreferences.KEY -> Material.LABELS
+        key == LauncherLabelPreferences.KEY || key == LauncherLabelPreferences.APPEARANCE -> Material.LABELS
         LauncherIconDimmingPreferences.affects(key) -> Material.DIMMING
         DockGlassPreferences.isPreferenceKey(key) -> Material.DOCK
         key == LauncherGlassPreferences.KEY || key == LauncherGlassPreferences.SEARCH_KEY -> Material.GLASS

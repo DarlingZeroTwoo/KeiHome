@@ -170,10 +170,12 @@ internal class MonetColorSynchronizer(
     val user = currentUserId() ?: return false
     val context = contextForUser(baseContext, user) ?: return false
     val mode = os.kei.hyper.home.data.LauncherLabelPreferences.read(preferences).nativeValue
+    val options = os.kei.hyper.home.data.LauncherLabelPreferences.options(preferences)
     val current = { mayWrite() && !Thread.currentThread().isInterrupted && currentUserId() == user &&
-      os.kei.hyper.home.data.LauncherLabelPreferences.read(preferences).nativeValue == mode }
-    return launcherLabels.synchronize(mode, user, SystemClock::elapsedRealtime, current) { attempted ->
-      native.executeForProcess(context, LauncherBridgeCommand.SetLauncherLabels(mode), attempted)
+      os.kei.hyper.home.data.LauncherLabelPreferences.read(preferences).nativeValue == mode &&
+      os.kei.hyper.home.data.LauncherLabelPreferences.options(preferences) == options }
+    return launcherLabels.synchronize(mode or (options shl 2), user, SystemClock::elapsedRealtime, current) { attempted ->
+      native.executeForProcess(context, LauncherBridgeCommand.SetLauncherLabels(mode, options), attempted)
     }
   }
 

@@ -8,7 +8,7 @@ internal class LauncherLabelLease {
   )
 
   fun acknowledgedMode(process: NativeMonetProcessIdentity?, now: Long, user: Int? = null): Int? =
-    lease.acknowledged(process, user, now)
+    lease.acknowledged(process, user, now)?.and(3)
 
   fun synchronize(
     mode: Int,
@@ -17,7 +17,7 @@ internal class LauncherLabelLease {
     isCurrent: () -> Boolean,
     exchange: (onWriteAttempted: () -> Unit) -> NativeMonetProcessIdentity?,
   ): Boolean {
-    if (mode !in 0..2) return false
+    if (mode !in 0..63 || mode and 3 == 3 || (mode ushr 2) and 3 == 3) return false
     return lease.synchronize(mode, user, now, isCurrent, exchange)
   }
 }

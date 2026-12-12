@@ -142,10 +142,10 @@ class RuntimeStatusReportTest {
   @Test fun capabilitiesAllowZeroAndRequireKnownBitsAndAResidentLauncherIdentity() {
     assertEquals(8192, LauncherRuntimeCapabilities.PERSISTENT_CHANNEL)
     assertEquals(16384, LauncherRuntimeCapabilities.RECENTS_WHITE_BACKING)
-    assertEquals(65535, LauncherRuntimeCapabilities.KNOWN)
+    assertEquals(131071, LauncherRuntimeCapabilities.KNOWN)
     for (bits in 0..LauncherRuntimeCapabilities.KNOWN) {
       val report = ready.copy(launcherCapabilities = bits)
-      if ((bits and 64 == 0 || bits and 16 != 0) && (bits and 128 == 0 || bits and 40 == 40))
+      if ((bits and 65536 == 0 || bits and 4 != 0) && (bits and 64 == 0 || bits and 16 != 0) && (bits and 128 == 0 || bits and 40 == 40))
         assertEquals(report, RuntimeStatusReport.decode(report.encode()))
       else assertNull("Extension capability needs its base capabilities: $bits", RuntimeStatusReport.decode(report.encode()))
     }

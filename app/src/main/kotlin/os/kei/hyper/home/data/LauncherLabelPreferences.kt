@@ -12,6 +12,14 @@ internal enum class LauncherLabelMode(val nativeValue: Int) {
 
 internal object LauncherLabelPreferences {
   const val GROUP = ThemeEffectsPreferences.GROUP
+  const val APPEARANCE = "launcher_appearance"
+  fun options(prefs: SharedPreferences?): Int =
+    (prefs?.getInt(APPEARANCE, 0) ?: 0).takeIf { it in 0..15 && it and 3 != 3 } ?: 0
+  suspend fun readOptions(service: XposedService): Int = withContext(Dispatchers.IO) { options(remote(service)) }
+  suspend fun saveOptions(service: XposedService, options: Int) = withContext(Dispatchers.IO) {
+    require(options in 0..15 && options and 3 != 3)
+    check(remote(service).edit().putInt(APPEARANCE, options).commit())
+  }
   const val KEY = "launcher_label_mode"
   fun read(preferences: SharedPreferences?) = LauncherLabelMode.from(preferences?.getInt(KEY, 0) ?: 0)
   suspend fun read(service: XposedService): LauncherLabelMode = withContext(Dispatchers.IO) { read(remote(service)) }

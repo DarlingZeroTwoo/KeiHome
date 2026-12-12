@@ -26,9 +26,10 @@ internal object LauncherRuntimeCapabilities {
   const val PERSISTENT_CHANNEL = 8192
   const val RECENTS_WHITE_BACKING = 16384
   const val LABEL_BADGE_DIMMING = 32768
-  const val KNOWN = 65535
+  const val APPEARANCE = 65536
+  const val KNOWN = 131071
 
-  fun isValid(bits: Int): Boolean = bits in 0..KNOWN && (bits and GLASS_PAIR == 0 || bits and GLASS != 0) &&
+  fun isValid(bits: Int): Boolean = bits in 0..KNOWN && (bits and APPEARANCE == 0 || bits and LABELS != 0) && (bits and GLASS_PAIR == 0 || bits and GLASS != 0) &&
     (bits and DOCK_HORIZONTAL_PADDING == 0 || bits and (DOCK or DOCK_LAYOUT) == (DOCK or DOCK_LAYOUT))
 }
 

@@ -27,6 +27,21 @@ import org.junit.Test
 import os.kei.hyper.home.data.LauncherGlassStyle
 
 class NativeMonetClientTest {
+  @Test fun appearanceRequiresNativeSupportAndDoesNotChangeLegacyLabelMode() {
+    for (options in 0..15) {
+      if (options and 3 == 3) {
+        assertThrows(IllegalArgumentException::class.java) { NativeMonetProtocol.launcherLabelsRequest(1, options) }
+        continue
+      }
+      val request = NativeMonetProtocol.launcherLabelsRequest(1, options)
+      for (caps in listOf(4, 65540)) {
+        val output = ByteArrayOutputStream()
+        assertTrue(NativeMonetProtocol.exchangeOnEstablished(ByteArrayInputStream(ack()), output, caps, request))
+        assertArrayEquals(words(magic, 1, 3, 1, if (caps == 4) 0 else options, 0), output.toByteArray())
+      }
+    }
+  }
+
   @Test fun persistentReadinessRequiresAnExactLiveConfirmation() {
     val caps = NativeMonetProtocol.PERSISTENT_CHANNEL_CAPABILITY or 1
     val output = ByteArrayOutputStream()
@@ -1072,7 +1087,7 @@ class NativeMonetClientTest {
   fun launcherHandshakeDiagnosticReportsRecentsWhiteBackingBitCleanly() {
     val process = NativeMonetProcessIdentity(pid = 1234, startTicks = 5678L)
     assertEquals(
-      "launcher state=READY pid=1234 start=5678 caps=0xffff recentsWb=true",
+      "launcher state=READY pid=1234 start=5678 caps=0x1ffff recentsWb=true",
       formatLauncherHandshakeDiagnostic(
         os.kei.hyper.home.status.NativeRuntimeState.READY,
         process,

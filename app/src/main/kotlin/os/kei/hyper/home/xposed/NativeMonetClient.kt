@@ -86,8 +86,8 @@ internal sealed class LauncherBridgeCommand(
     override fun encodeWireRequest(): ByteArray = NativeMonetProtocol.themeMaterialsRequest(enabled)
   }
 
-  data class SetLauncherLabels(val mode: Int) : LauncherBridgeCommand(BridgeChannel.LAUNCHER_LABELS) {
-    override fun encodeWireRequest(): ByteArray = NativeMonetProtocol.launcherLabelsRequest(mode)
+  data class SetLauncherLabels(val mode: Int, val appearance: Int = 0) : LauncherBridgeCommand(BridgeChannel.LAUNCHER_LABELS) {
+    override fun encodeWireRequest(): ByteArray = NativeMonetProtocol.launcherLabelsRequest(mode, appearance)
   }
 
   data class SetDockGlass(
@@ -660,9 +660,9 @@ internal object NativeMonetProtocol {
   fun themeMaterialsRequest(enabled: Boolean): ByteArray =
     header(flags = THEME_MATERIALS, foreground = if (enabled) 1 else 0, background = 0, count = 0).array()
 
-  fun launcherLabelsRequest(mode: Int): ByteArray {
-    require(mode in 0..2)
-    return header(flags = LAUNCHER_LABELS, foreground = mode, background = 0, count = 0).array()
+  fun launcherLabelsRequest(mode: Int, appearance: Int = 0): ByteArray {
+    require(mode in 0..2 && appearance in 0..15 && appearance and 3 != 3)
+    return header(flags = LAUNCHER_LABELS, foreground = mode, background = appearance, count = 0).array()
   }
 
   fun dockGlassRequest(enabled: Boolean, cornerQ8: Int = 0, options: Int = 1): ByteArray {
@@ -769,7 +769,14 @@ internal object NativeMonetProtocol {
       when (ByteBuffer.wrap(request).order(ByteOrder.LITTLE_ENDIAN).getInt(2 * Int.SIZE_BYTES)) {
         0, ENABLED -> MONET_CAPABILITY
         THEME_MATERIALS -> THEME_MATERIALS_CAPABILITY
-        LAUNCHER_LABELS -> LAUNCHER_LABELS_CAPABILITY
+        LAUNCHER_LABELS -> {
+          val appearance = ByteBuffer.wrap(request).order(ByteOrder.LITTLE_ENDIAN).getInt(16)
+          if (appearance !in 0..15 || appearance and 3 == 3) return reject("invalid launcher appearance")
+          if (appearance != 0 && capabilities and LauncherRuntimeCapabilities.APPEARANCE == 0) {
+            outgoing = request.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(16, 0) }
+          }
+          LAUNCHER_LABELS_CAPABILITY
+        }
         DOCK_GLASS -> {
           val options = ByteBuffer.wrap(request).order(ByteOrder.LITTLE_ENDIAN).getInt(5 * Int.SIZE_BYTES)
           if (!DockGlassOptions.isValid(options)) return reject("native Dock options invalid")

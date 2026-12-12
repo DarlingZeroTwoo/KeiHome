@@ -42,11 +42,32 @@ internal fun LauncherLabelSettingsCard(model: HomeViewModel) {
       selectedIndex = (state.pending ?: state.saved ?: LauncherLabelMode.NATIVE).ordinal,
       enabled = desktopControlEnabled(inScope, state.saving, state.unavailable, state.saved != null, supported, scopeChecking),
       onSelectedIndexChange = { model.launcherLabels.save(LauncherLabelMode.entries[it]) })
+    if (desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.APPEARANCE) == true) {
+      val options = state.pendingOptions ?: state.options
+      val enabled = desktopControlEnabled(inScope, state.saving, state.unavailable, state.saved != null, supported, scopeChecking)
+      val system = DropdownItem(text = stringResource(R.string.launcher_labels_native))
+      OverlaySpinnerPreference(title = stringResource(R.string.appearance_title_color),
+        summary = stringResource(R.string.appearance_title_help),
+        items = listOf(system, DropdownItem(text = stringResource(R.string.appearance_light)),
+          DropdownItem(text = stringResource(R.string.appearance_dark))),
+        selectedIndex = options and 3, enabled = enabled,
+        onSelectedIndexChange = { model.launcherLabels.saveAppearance((options and 12) or it) })
+      OverlaySpinnerPreference(title = stringResource(R.string.appearance_adaptive),
+        summary = stringResource(R.string.appearance_adaptive_help),
+        items = listOf(system, DropdownItem(text = stringResource(R.string.appearance_default_mask))),
+        selectedIndex = options shr 2 and 1, enabled = enabled,
+        onSelectedIndexChange = { model.launcherLabels.saveAppearance((options and 11) or (it shl 2)) })
+      OverlaySpinnerPreference(title = stringResource(R.string.appearance_big),
+        summary = stringResource(R.string.appearance_big_help),
+        items = listOf(system, DropdownItem(text = stringResource(R.string.appearance_keep_shape))),
+        selectedIndex = options shr 3, enabled = enabled,
+        onSelectedIndexChange = { model.launcherLabels.saveAppearance((options and 7) or (it shl 3)) })
+    }
     DesktopSettingProgress(status, tag = "desktop.feature.labels.progress")
     Os4AnimatedVisibility(visible = state.failed && inScope, label = "launcher-labels-retry") {
       BasicComponent(title = stringResource(R.string.launcher_labels_retry),
         enabled = !scopeChecking && !state.saving && (state.pending == null || supported != false), onClick = {
-          state.pending?.let(model.launcherLabels::save) ?: run { model.readLauncherLabelSettings() }
+          state.pendingOptions?.let(model.launcherLabels::saveAppearance) ?: state.pending?.let(model.launcherLabels::save) ?: run { model.readLauncherLabelSettings() }
         })
     }
   }
