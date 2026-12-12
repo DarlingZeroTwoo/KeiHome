@@ -1,0 +1,68 @@
+package os.kei.hyper.home.status
+
+import java.io.File
+import java.util.zip.ZipFile
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import os.kei.hyper.home.iconpack.*
+import os.kei.hyper.home.xposed.LocalNativeIconValidator
+
+class PublishedQuietLayersTest {
+  @get:Rule val temp = TemporaryFolder()
+
+  @Test fun changesOnlyAnExplicitQuietBase() {
+    val variables = mapOf("layer0" to "0", "layer1" to "1", "layer_only_quiet0" to "true",
+      "layer_only_fancy1" to "true", "fancy_work" to "true")
+    fun promote(v: Map<String, String>): ByteArray? {
+      val tags = v.entries.joinToString("") { """<Variable name="${it.key}" value="${it.value}"/>""" }
+      return PublishedQuietLayers.promote("<Config><Variables>$tags</Variables></Config>".toByteArray(),
+        setOf("0", "1"))
+    }
+    val result = NativeLayerConfig.parse(requireNotNull(promote(variables)), IconPackLimits())
+    assertEquals(setOf("0", "1"), result.fancyOnly)
+    assertTrue(result.quietOnly.isEmpty())
+    assertNull(promote(variables - "layer_only_quiet0"))
+    assertNull(promote(variables + ("use_quiet_when_anim_layer0" to "true")))
+    assertNull(promote(variables + ("layer0" to "background")))
+  }
+
+  @Test fun publishedHyperKeepsQuietPngAndAnimatedForeground() {
+    val path = System.getenv("KEIHOME_TEST_QUIET_HYPER")
+    assumeTrue("Original pandora Hyper dark variant", !path.isNullOrBlank())
+    val file = File(requireNotNull(path))
+    val output = File(temp.root, "icons")
+    ZipFile(file).use { zip ->
+      SpoolIconEntries.open(temp.root).use { spool ->
+        val overlay = HandoffArchiveOverlay(zip, spool)
+        PublishedQuietLayers.prepare(overlay) {}
+        RawIconArchive.write(file, output, replacements = overlay.inMemory,
+          maxOutputBytes = 256L * 1024 * 1024, rawAliases = overlay.rawAliases, spooled = spool)
+      }
+      LocalNativeIconValidator.validate(output)
+      ZipFile(output).use { out ->
+        fun ZipFile.data(p: String) = getInputStream(requireNotNull(getEntry(p))).use { it.readBytes() }
+        for (name in listOf("com.miui.gallery.MainActivity", "com.android.mms.ui.MmsTabActivity",
+          "com.miui.weather2.ActivityWeatherMain", "com.android.deskclock.DeskClockTabActivity",
+          "com.android.camera.Camera", "com.android.vending.AssetBrowserActivity", "org.telegram.messenger.beta")) {
+          val root = "layer_animating_icons/$name/"
+          val config = NativeLayerConfig.parse(out.data(root + "config.xml"), IconPackLimits(),
+            availableLayers = NativeLayerConfig.availableLayerDirectories(root,
+              out.entries().asSequence().map { it.name }.toSet()))
+          assertTrue(name, "0" in config.fancyOnly)
+          val xml = out.data(root + "0/fancy/manifest.xml").decodeToString()
+          val image = xml.substringAfter("src=\"").substringBefore('"')
+          assertArrayEquals(zip.data(root + "0/quiet/quietImage.png"), out.data(root + "0/fancy/" + image))
+        }
+        for (entry in zip.entries().asSequence().filter { !it.isDirectory }) {
+          val p = entry.name
+          if (!p.endsWith("/config.xml") && !p.endsWith("/0/fancy/manifest.xml")) {
+            assertArrayEquals(p, zip.data(p), out.data(p))
+          }
+        }
+      }
+    }
+  }
+}

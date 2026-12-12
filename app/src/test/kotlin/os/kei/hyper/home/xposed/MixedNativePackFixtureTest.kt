@@ -34,7 +34,7 @@ class MixedNativePackFixtureTest {
       val cold = IconPackValidationCache(receipts).inspect(pack, 37)
       val warm = IconPackValidationCache(receipts).inspect(pack, 37)
       assertTrue(warm.reusedValidation)
-      assertEquals("mixed-layer-mask-1", cold.index.nativeRenderRevision)
+      assertTrue(requireNotNull(cold.index.nativeRenderRevision).split(":").contains("mixed-layer-mask-1"))
       assertEquals(cold.index.nativeRenderRevision, warm.index.nativeRenderRevision)
       val icons = pack.iconsFile ?: pack.originalFile
       LocalNativeIconValidator.validate(icons)
