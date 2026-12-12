@@ -12,6 +12,21 @@ sys.path.insert(0, str(Path(__file__).parent / "icon-highlight"))
 from elf_fixture import Image
 
 ROLES = {
+    "FolderClingGetxController.titleExitEditingMode": [
+        "FolderInfoModel.markTitleEditedByUser", "FolderClingGetxController.setTitle"],
+    "FolderClingGetxController.setTitle": ["FolderInfoModel.setTitle"],
+    "FolderHelper._updateFolderTitleAsync": [
+        "FolderInfoModel.clearTitleEditedByUser", "FolderInfoModel.updateFolderTitle", "Future.then"],
+    "MamlVisibilitySignals._applyOverView": ["MamlVisibilitySignals._updateGlobalPaused"],
+    "MamlVisibilitySignals._updateGlobalPaused": [
+        "MamlRefreshScheduler.setSuspended", "MamlVisibilitySignals._pauseAllResumed",
+        "MamlVisibilitySignals._resumeCandidates"],
+    "MamlVisibilitySignals._pauseAllResumed": ["MamlLifecycleGuard.pause"],
+    "MamlWidgetGetxController.executePause": ["MamlLifecycleGuard.pause"],
+    "_RemoteComposeViewState._refresh": ["ValueNotifier.value=", "_RemoteComposeViewState._ensureTicking"],
+    "_RemoteComposeViewState.didUpdateWidget": [
+        "RemoteComposeDocument.applyUpdate", "RemoteComposeBitmapCache.evict",
+        "_RemoteComposeViewState._ensureTicking"],
     "FolderInfoModel.markTitleEditedByUser": ["_LinkedHashSetMixin.add"],
     "FolderInfoModel.clearTitleEditedByUser": ["_LinkedHashSetMixin.remove"],
     "FolderInfoModel.isTitleEditedByUser": ["_LinkedHashSetMixin.contains"],
@@ -24,7 +39,7 @@ ROLES = {
     "MamlWidgetGetxController.executeResume": ["MamlLifecycleGuard.resume"],
     "MamlWidgetGetxController.onClose": ["_Timer.cancel", "Ticker.stop", "Ticker.dispose",
                                        "MamlRefreshScheduler.cancel"],
-    "_RemoteComposeViewState._ensureTicking": ["_Timer.cancel", "Ticker.start"],
+    "_RemoteComposeViewState._ensureTicking": ["_Timer.cancel", "TickerProviderStateMixin.createTicker", "Ticker.start"],
     "_RemoteComposeViewState._onTick": ["RemoteComposeSystemVariables.setAnimationClock",
                                        "_RemoteComposeViewState._refreshSystemTime"],
     "_RemoteComposeViewState.dispose": ["_WidgetTicker.dispose", "RemoteComposeBitmapCache.dispose",
@@ -55,6 +70,11 @@ def inspect(image):
             raise ValueError(f"{owner}: expected one linked implementation, got {len(matches)}")
         result[owner] = matches[0]
 
+    for owner in ("FolderClingGetxController.titleExitEditingMode", "FolderHelper._updateFolderTitleAsync"):
+        first_calls = [min(sites) for sites in result[owner][1].values()]
+        if first_calls != sorted(first_calls):
+            raise ValueError(f"{owner}: title handling order changed")
+
     slots = set()
     for action in ("mark", "clear", "is"):
         start, _ = result["FolderInfoModel." + action + "TitleEditedByUser"]
@@ -79,6 +99,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("library", type=Path)
     parser.add_argument("--negative", action="store_true", help="exercise rejection paths on an in-memory copy")
+    parser.add_argument("--branches", action="store_true", help="execute selected 1029 branches with Unicorn")
     args = parser.parse_args()
     image = Image(args.library)
     report = inspect(image)
@@ -103,4 +124,7 @@ if __name__ == "__main__":
             finally:
                 for pc, word in original.items():
                     image.mapped[pc:pc + 4] = word
+    if args.branches:
+        from launcher_lifecycle_arm64 import exercise
+        report["branches"] = exercise(image, report)
     print(json.dumps(report, indent=2))
