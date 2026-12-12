@@ -42,9 +42,17 @@ For a task, describe the intended behavior and how it will be reviewed. Attach
 the affected screen and state when appearance matters. Give complex work clear
 completion criteria and room to investigate competing explanations.
 
-Choose the model and reasoning effort for the task in the client. Sol suits
-routine work and Astra suits deeper cross-system investigation. Use Medium for
-a quick survey, High when tracing behavior across systems, and consider Extra
-High when multiple causes may interact. See the
-[GPT-6.2 release notes](https://openai.com/index/introducing-gpt-6-2-astra-sol/)
-and the [Codex prompting guide](https://learn.chatgpt.com/guides/prompting-gpt-6-2-astra).
+Use GPT‑6.3 Astra Light (`low`) for routine work. For cross-system
+investigations, raise effort on the same model as needed. Use Persistent
+mode only for an explicitly
+scoped, multi-stage task with clear stop conditions; it does not authorize
+device or release actions.
+
+When revising agent guidance, remove one broad instruction at a time. Compare
+the same task, inputs, tools, model, and reasoning effort; keep the icon and
+Phone/Pad acceptance contracts unchanged. For example, use the same exact
+icon pack and compare preview, publication, and visible behavior as separate
+gates. Do not count a source-only comparison as a device pass.
+
+See the [GPT-6.3 Astra announcement](https://openai.com/index/introducing-gpt-6-3-astra/)
+and [migration guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra).
