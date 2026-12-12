@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Offline Home 1029 lifecycle audit. Debug symbols are never consumed by runtime hooks."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import struct
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).parent / "icon-highlight"))
+from elf_fixture import Image
+
+ROLES = {
+    "FolderInfoModel.markTitleEditedByUser": ["_LinkedHashSetMixin.add"],
+    "FolderInfoModel.clearTitleEditedByUser": ["_LinkedHashSetMixin.remove"],
+    "FolderInfoModel.isTitleEditedByUser": ["_LinkedHashSetMixin.contains"],
+    "FolderHelper._applyDefaultFolderTitle": ["FolderInfoModel.isTitleEditedByUser", "FolderInfoModel.setTitle"],
+    "FolderInfoModel.setTitle": ["FolderInfoModel.updateFolderInDatabase"],
+    "FolderSheetGetXController._renameFolder": ["FolderInfoModel.setTitle"],
+    "RecentsStatusBarController.armReleaseFallback": ["RecentsStatusBarController._owns", "_Timer.cancel"],
+    "RecentsStatusBarController._cancelReleaseFallback": ["_Timer.cancel"],
+    "RecentsStatusBarController.show": ["RecentsStatusBarController._owns", "StatusBarController.hideStatusBarContent"],
+    "MamlWidgetGetxController.executeResume": ["MamlLifecycleGuard.resume"],
+    "MamlWidgetGetxController.onClose": ["_Timer.cancel", "Ticker.stop", "Ticker.dispose",
+                                       "MamlRefreshScheduler.cancel"],
+    "_RemoteComposeViewState._ensureTicking": ["_Timer.cancel", "Ticker.start"],
+    "_RemoteComposeViewState._onTick": ["RemoteComposeSystemVariables.setAnimationClock",
+                                       "_RemoteComposeViewState._refreshSystemTime"],
+    "_RemoteComposeViewState.dispose": ["_WidgetTicker.dispose", "RemoteComposeBitmapCache.dispose",
+                                       "RemoteComposeState.disposePersistentOffscreen"],
+}
+for method in ("hideTentative", "confirmHidden", "cancelTentative", "releaseOnBackground"):
+    ROLES["RecentsStatusBarController." + method] = ["RecentsStatusBarController._cancelReleaseFallback"]
+
+
+def inspect(image):
+    result = {}
+    for owner, required in ROLES.items():
+        matches = []
+        for start, size in image.syms.get(owner, ()):
+            calls = []
+            for pc in range(start, start + size - 3, 4):
+                word, = struct.unpack_from("<I", image.mapped, pc)
+                if word >> 26 == 37:
+                    target = pc + (((word & 0x3ffffff) ^ 0x2000000) - 0x2000000) * 4
+                    calls.append((pc, target))
+            edges = {}
+            for callee in required:
+                targets = {address for address, _ in image.syms.get(callee, ())}
+                edges[callee] = [pc for pc, target in calls if target in targets]
+            if all(edges.values()):
+                matches.append((start, edges))
+        if len(matches) != 1:
+            raise ValueError(f"{owner}: expected one linked implementation, got {len(matches)}")
+        result[owner] = matches[0]
+
+    slots = set()
+    for action in ("mark", "clear", "is"):
+        start, _ = result["FolderInfoModel." + action + "TitleEditedByUser"]
+        base, load = struct.unpack_from("<II", image.mapped, start + 16)
+        if base != 0xf9403f40 or load & 0xffc003ff != 0xf9400000:
+            raise ValueError("unknown edited-title store")
+        slots.add((load >> 10 & 4095) * 8)
+    if len(slots) != 1:
+        raise ValueError("inconsistent edited-title store")
+    _, edges = result["FolderHelper._applyDefaultFolderTitle"]
+    check, = edges["FolderInfoModel.isTitleEditedByUser"]
+    write = min(edges["FolderInfoModel.setTitle"])
+    branch, *ret = struct.unpack_from("<5I", image.mapped, check + 4)
+    skip = check + 4 + ((branch >> 5) & 0x3fff) * 4
+    if (branch & 0xfff8001f != 0x37200000 or ret[-1] != 0xd65f03c0
+            or not check + 20 < skip < write):
+        raise ValueError("edited title no longer returns before default naming")
+    return {"sha256": hashlib.sha256(image.data).hexdigest(), "edited_slot": slots.pop(), "roles": result}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("library", type=Path)
+    parser.add_argument("--negative", action="store_true", help="exercise rejection paths on an in-memory copy")
+    args = parser.parse_args()
+    image = Image(args.library)
+    report = inspect(image)
+    if args.negative:
+        for owner, offset in (("FolderInfoModel.markTitleEditedByUser", 20),
+                              ("FolderHelper._applyDefaultFolderTitle", 28),
+                              ("RecentsStatusBarController._cancelReleaseFallback", None),
+                              ("MamlWidgetGetxController.onClose", None),
+                              ("_RemoteComposeViewState.dispose", None)):
+            start, edges = report["roles"][owner]
+            # Some close paths cancel several timers. Remove every call proving one required edge.
+            sites = [start + offset] if offset else next(iter(edges.values()))
+            original = {pc: image.mapped[pc:pc + 4] for pc in sites}
+            try:
+                for pc in sites:
+                    struct.pack_into("<I", image.mapped, pc, 0xd503201f)
+                inspect(image)
+            except ValueError:
+                print("Rejected", owner, file=sys.stderr)
+            else:
+                raise AssertionError(owner)
+            finally:
+                for pc, word in original.items():
+                    image.mapped[pc:pc + 4] = word
+    print(json.dumps(report, indent=2))
