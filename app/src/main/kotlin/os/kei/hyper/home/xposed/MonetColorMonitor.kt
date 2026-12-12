@@ -131,6 +131,13 @@ internal class MonetColorMonitor(
       }
       requestStatus()
     }
+    private val changes = MaterialChanges(Material::class.java)
+    private val collectChanges = Runnable {
+      if (!closed) {
+        changes.drainTo(dirtyMaterials)
+        scheduleMaterialSync()
+      }
+    }
     private val materialListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
       val channel = when {
         key == null -> null
@@ -144,7 +151,7 @@ internal class MonetColorMonitor(
         key == LauncherGlassPreferences.KEY || key == LauncherGlassPreferences.SEARCH_KEY -> Material.GLASS
         else -> return@OnSharedPreferenceChangeListener
       }
-      if (!closed) handler.post { requestMaterials(channel) }
+      if (!closed) changes.offer(channel) { handler.post(collectChanges) }
     }
     private val wallpaperDirty = AtomicBoolean(true)
     private val wallpaperListener = WallpaperManager.OnColorsChangedListener { _, _ ->
@@ -214,6 +221,10 @@ internal class MonetColorMonitor(
     private fun requestMaterials(channel: Material? = null) {
       if (closed) return
       if (channel == null) dirtyMaterials.addAll(Material.entries) else dirtyMaterials.add(channel)
+      scheduleMaterialSync()
+    }
+
+    private fun scheduleMaterialSync() {
       handler.removeCallbacks(synchronizeMaterials)
       handler.post(synchronizeMaterials)
     }
@@ -341,6 +352,8 @@ internal class MonetColorMonitor(
           // Renew the independent opt-in before any Monet-OFF/manual/no-palette early return.
           // A rejected optional opcode does not change normal Monet retry/publication state.
           handler.removeCallbacks(synchronizeMaterials)
+          handler.removeCallbacks(collectChanges)
+          changes.drainTo(dirtyMaterials)
           dirtyMaterials.addAll(Material.entries)
           syncDirtyMaterials()
           val result = synchronizer.synchronize(

@@ -37,22 +37,40 @@ internal object LauncherThemePoke {
   /** A poke reached Home in this system_server, so Home's sequence may be ahead of the global one. */
   val ahead: Boolean get() = delivered > 0
 
+  // Descriptors live with this module generation. Never retain a service, process or lock.
+  private val service by lazy { Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java) }
+  private val extraField by lazy { Configuration::class.java.getField("extraConfig") }
+  private val controllers = object : ClassValue<Controller>() {
+    override fun computeValue(type: Class<*>) = Controller(type)
+  }
+  private class Controller(type: Class<*>) {
+    private val base = ancestor(type, "com.android.server.wm.WindowProcessController")
+    val configuration = type.getMethod("getConfiguration")
+    val last = base.getDeclaredField("mLastReportedConfiguration").apply { isAccessible = true }
+    val dispatch = base.getDeclaredMethod("dispatchConfiguration", Configuration::class.java).apply { isAccessible = true }
+    val state by lazy { base.getDeclaredMethod("getReportedProcState").apply { isAccessible = true } }
+  }
+  private val managers = object : ClassValue<Manager>() {
+    override fun computeValue(type: Class<*>) = Manager(type)
+  }
+  private class Manager(type: Class<*>) {
+    private val base = ancestor(type, "com.android.server.wm.ActivityTaskManagerService")
+    val lock = base.getDeclaredField("mGlobalLock").apply { isAccessible = true }
+    val lookup = base.getDeclaredMethod("getProcessController", String::class.java, Int::class.javaPrimitiveType)
+      .apply { isAccessible = true }
+  }
+
   /** Takes the WM global lock. A caller may hold the UiModeManager lock (UiMode -> WM), no WM lock. */
   fun poke(launcherUid: Int): String {
     if (launcherUid < 0) return "no-launcher-uid"
-    val atms = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
+    val atms = service
       .invoke(null, "activity_task") ?: return "no-atms"
-    val atmsClass = ancestor(atms.javaClass, "com.android.server.wm.ActivityTaskManagerService")
-    val lock = atmsClass.getDeclaredField("mGlobalLock").apply { isAccessible = true }.get(atms)!!
-    val lookup = atmsClass.getDeclaredMethod("getProcessController", String::class.java, Int::class.javaPrimitiveType)
-      .apply { isAccessible = true }
-    synchronized(lock) {
-      val process = lookup.invoke(atms, LAUNCHER, launcherUid) ?: return "no-process"
-      val processClass = ancestor(process.javaClass, "com.android.server.wm.WindowProcessController")
-      val config = Configuration(process.javaClass.getMethod("getConfiguration").invoke(process) as Configuration)
-      val reported = processClass.getDeclaredField("mLastReportedConfiguration")
-        .apply { isAccessible = true }.get(process) as Configuration
-      val extraField = Configuration::class.java.getField("extraConfig")
+    val manager = managers.get(atms.javaClass)
+    synchronized(manager.lock.get(atms)!!) {
+      val process = manager.lookup.invoke(atms, LAUNCHER, launcherUid) ?: return "no-process"
+      val controller = controllers.get(process.javaClass)
+      val config = Configuration(controller.configuration.invoke(process) as Configuration)
+      val reported = controller.last.get(process) as Configuration
       val extra = extraField.get(config) ?: return "no-miui-config"
       val sequence = extra.javaClass.getField("themeChanged")
       val flags = extra.javaClass.getField("themeChangedFlags")
@@ -60,11 +78,10 @@ internal object LauncherThemePoke {
       val next = maxOf(sequence.getInt(extra), last, delivered) + 1
       sequence.setInt(extra, next)
       flags.setLong(extra, NO_RESTART_FLAG)
-      processClass.getDeclaredMethod("dispatchConfiguration", Configuration::class.java)
-        .apply { isAccessible = true }.invoke(process, config)
+      controller.dispatch.invoke(process, config)
       delivered = next
       val state = runCatching {
-        processClass.getDeclaredMethod("getReportedProcState").apply { isAccessible = true }.invoke(process)
+        controller.state.invoke(process)
       }.getOrNull()
       return "sent theme=$next procState=$state"
     }
@@ -79,7 +96,7 @@ internal object LauncherThemePoke {
   fun restart(launcherUid: Int, userId: Int, reason: String): String {
     if (launcherUid < 0) return "no-launcher-uid"
     val uid = userId * PER_USER_RANGE + launcherUid % PER_USER_RANGE
-    val ams = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
+    val ams = service
       .invoke(null, "activity") ?: return "no-ams"
     val loader = ams.javaClass.classLoader
     val internal = Class.forName("android.app.ActivityManagerInternal", false, loader)

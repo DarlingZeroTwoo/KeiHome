@@ -1,7 +1,6 @@
 package os.kei.hyper.home.xposed
 
 import os.kei.hyper.home.iconpack.IconPackBudgets
-import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -130,7 +129,7 @@ internal class IconPackImportMonitor(
     private val rebuildLauncher = Runnable {
       if (closed || !rebuild.due(interactive())) return@Runnable
       try {
-        val user = ActivityManager::class.java.getMethod("getCurrentUser").invoke(null) as Int
+        val user = NativeMonetPlatformMembers.currentUser.invoke(null) as Int
         val status = onLauncherRebuild(user)
         if (!status.startsWith("restarted")) rebuild.retry()
         onAppearanceStatus("Launcher rebuild after the icon archive change: $status")
@@ -196,7 +195,7 @@ internal class IconPackImportMonitor(
         return@Runnable
       }
       try {
-        val user = ActivityManager::class.java.getMethod("getCurrentUser").invoke(null) as Int
+        val user = NativeMonetPlatformMembers.currentUser.invoke(null) as Int
         val context = userContext(base, user)
         if (context.getSystemService(UserManager::class.java)?.isUserUnlocked != true) return@Runnable
         val night = currentNightMode() ?: return@Runnable
@@ -374,7 +373,7 @@ internal class IconPackImportMonitor(
       }
       fun isCurrent(): Boolean = !closed && !Thread.currentThread().isInterrupted &&
         IconPackImportProtocol.read(prefs)?.let(request::sameOperation) == true &&
-        ActivityManager::class.java.getMethod("getCurrentUser").invoke(null) == request.userId
+        NativeMonetPlatformMembers.currentUser.invoke(null) == request.userId
       fun forDelivery(report: NativeIconImportReport): NativeIconImportReport? {
         if (!isCurrent()) return null
         val approved = receipt.forDelivery(report, onConvertedImport) { failure -> if (!closed) onFailure(failure) }
@@ -429,7 +428,7 @@ internal class IconPackImportMonitor(
           deliveryRetryToken = request.token
           deliveryRetries = 0
         }
-        val user = ActivityManager::class.java.getMethod("getCurrentUser").invoke(null) as Int
+        val user = NativeMonetPlatformMembers.currentUser.invoke(null) as Int
         if (user != request.userId) return@Runnable
         val context = userContext(base, user)
         requestContext = context
@@ -805,8 +804,8 @@ internal fun shouldRetryAppearanceSyncFailure(failure: Throwable, retries: Int, 
 
 /** The global configuration as committed by system_server, not this worker's possibly stale resources. */
 private fun currentNightMode(): Boolean? {
-  val manager = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null)
-  val configuration = Class.forName("android.app.IActivityManager").getMethod("getConfiguration")
+  val manager = NativeMonetPlatformMembers.activityManagerService.invoke(null)
+  val configuration = NativeMonetPlatformMembers.configuration
     .invoke(manager) as? Configuration ?: return null
   return when (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) {
     Configuration.UI_MODE_NIGHT_YES -> true
