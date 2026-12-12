@@ -1,6 +1,10 @@
 # Native launcher compatibility matrix
 
-The latest Phone fixtures (2026-12-12) are **0339 and 0343**, bringing the
+The latest Phone fixture is **1029** (2026-12-12), bringing the Phone inventory
+to 20 builds. See the [0343 to 1029 comparison](launcher-1029-delta.md) and
+[1029 resolver, performance and pandora results](launcher-1029-compatibility.md).
+
+The preceding Phone fixtures (2026-12-12) were **0339 and 0343**, bringing the
 retained Phone inventory to 19 builds. The [0339 and 0343 compatibility record](launcher-0339-0343-compatibility.md)
 covers the new Recents instruction pattern and both in-place pandora updates.
 
