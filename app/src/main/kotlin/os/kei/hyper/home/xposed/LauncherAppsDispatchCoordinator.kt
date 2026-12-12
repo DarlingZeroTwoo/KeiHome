@@ -386,11 +386,9 @@ internal class LauncherAppsDispatchCoordinator(
           try {
             val requestedPackages = generations.packages(generation)
             val fullRefresh = generations.needsFullRefresh(generation)
-            val singlePackage = requestedPackages?.singleOrNull()
-            val activities = launcherApps.getActivityList(singlePackage, user).let { entries ->
-              if (requestedPackages == null || singlePackage != null) entries
-              else entries.filter { it.componentName.packageName in requestedPackages }
-            }
+            val activities = queryIconOwners(requestedPackages, { it: android.content.pm.LauncherActivityInfo ->
+              it.componentName.packageName
+            }) { name -> launcherApps.getActivityList(name, user) }
             val activityPackages = activities.mapTo(hashSetOf()) { it.componentName.packageName }
             // Full and targeted refreshes already include every activity owner in scope.
             val activityOwners = if (fullRefresh || requestedPackages != null) {
@@ -407,10 +405,7 @@ internal class LauncherAppsDispatchCoordinator(
               if (theme.complete) probed + theme.coveredPackages else activityPackages
             }
             if (!refreshCurrent(generation)) return
-            val shortcutsByPackage = shortcutsByPackage(launcherApps, user, singlePackage).let { shortcuts ->
-              if (requestedPackages == null || singlePackage != null) shortcuts
-              else shortcuts.filterKeys { it in requestedPackages }
-            }
+            val shortcutsByPackage = shortcutsByPackage(launcherApps, user, requestedPackages)
             // Native HyperOS frontends can own icon resources without an Android
             // MAIN/LAUNCHER activity. A targeted update must still reach their owner.
             val packages = (activityOwners + shortcutsByPackage.keys).toSortedSet()
@@ -629,17 +624,17 @@ internal class LauncherAppsDispatchCoordinator(
   private fun shortcutsByPackage(
     launcherApps: LauncherApps,
     user: UserHandle,
-    packageName: String?,
+    packages: Set<String>?,
   ): Map<String, List<*>> =
     try {
-      val query = LauncherApps.ShortcutQuery().setQueryFlags(
-        LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
-          LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
-          LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED or
-          LauncherApps.ShortcutQuery.FLAG_MATCH_CACHED,
-      )
-      if (packageName != null) query.setPackage(packageName)
-      launcherApps.getShortcuts(query, user).orEmpty().groupBy { it.`package` }
+      queryIconOwners(packages, { it: android.content.pm.ShortcutInfo -> it.`package` }) { name ->
+        val query = LauncherApps.ShortcutQuery().setQueryFlags(
+          LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+            LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED or LauncherApps.ShortcutQuery.FLAG_MATCH_CACHED,
+        )
+        if (name != null) query.setPackage(name)
+        launcherApps.getShortcuts(query, user).orEmpty()
+      }.groupBy { it.`package` }
     } catch (failure: Throwable) {
       xposed.log(
         Log.DEBUG, TAG,
