@@ -786,6 +786,18 @@ bool ResolveDockGlass(const IconHighlightImage& source,DockGlassProfile* out,con
         return Fail(why,"native parent clip store/root reload liveness");
     if(!ResolveClipNone(im,p,original_clip_pp,why))return false;
     p.native_clip_pp=original_clip_pp;
+    // A prefilled native list owns a theme background at index zero. The
+    // gated append follows it. Verify the store, Smi length and append owner
+    // together before using index one, never infer this from a build number.
+    if (Word(im,root_save_at+4)==0xb800f040u) {
+        if (root_save_at+0x2c!=p.background_call ||
+            Word(im,root_save_at+8)!=0xd2800040u || Word(im,root_save_at+12)!=0xb800b040u ||
+            Word(im,p.background_call+8)!=0xf85d83a0u ||
+            Word(im,p.background_call+0x10)!=0xb840b001u ||
+            Word(im,p.background_call+0x64)!=0xb9000320u)
+            return Fail(why,"unproven themed Hotseat list append");
+        p.theme_precedes_glass=true;
+    }
     p.gate=p.background_call-16;p.gate_expected=Word(im,p.gate);p.background_expected=Word(im,p.background_call);
     if((p.gate_expected&0xfff8001fu)!=0x37200001u)return Fail(why,"native background gate changed");
     int64_t n=p.gate_expected>>5&0x3fff;if(n&0x2000)n-=0x4000;p.skip=size_t(int64_t(p.gate)+n*4);

@@ -78,6 +78,7 @@
     "phone_size": "0x3a0"
   },
   "1029": {
+    "theme_child": true,
     "inner": "0x139cc64",
     "outer": "0x139c41c",
     "phone_size": "0x48c"
