@@ -265,3 +265,26 @@ and Bilibili checks used selected DEX files from the installed packages.
 
 The launcher is outside this pass. Version labels and obfuscated class names
 are evidence only and do not select runtime hooks.
+
+### Weather notification ownership on HyperOS 4
+
+On pandora OS4.0.10.0, SystemUI's IconManager can use NotifSmallIcon
+even for the bitmap from AppIconsManager. The descriptor type and notification
+package do not prove who supplied its current pixels. In particular, the
+[MIUINativeNotifyIcon setIcon hook](https://github.com/fankes/MIUINativeNotifyIcon/blob/3358dbe9771048a66ce9ba8c9ffdca0ad37ffe18/app/src/main/java/com/fankes/miui/notify/hook/entity/SystemUIHooker.kt#L2645-L2710)
+can replace descriptor.icon, clear preloadedIcon and tint its own glyph.
+
+- Follow a fresh, authenticated app bitmap through the factory and exact icon
+  object. Do not reconstruct a Weather descriptor from a ready snapshot,
+  notification resource ID or package name alone. Keep the provider's tint,
+  alpha, preloaded drawable and header wrapper under its control.
+- Previously issued Weather tags can refer to small icons. Ignore those
+  legacy tags on hot reload. Other apps retain their existing proof format.
+- Verify both directions in SystemUiStatusBarIconRuntimeDeviceTest. A real
+  app bitmap can be bound, then a foreign monochrome replacement must
+  survive black/white tint changes and replay. An unproven cached glyph must
+  survive even when the shared Weather snapshot is ready.
+- For end-to-end acceptance use an actual weather notification with both
+  modules enabled. Check light and dark status bars, shade, temperature
+  updates and theme changes. Simulated descriptor replacement on pandora
+  covers the ownership contract only.

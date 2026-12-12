@@ -371,3 +371,15 @@ preserved targets and the reporter's actual installed source assets.
   `custom-applied` entries alongside `rule`, `extra-applied`, and `shield-*`
   records so UI diagnostics distinguish ported dynamic icons from static ColorOS
   assets and unapplied custom drafts.
+
+### Perfect Hyper browser animation aliases
+
+The original dynamic Hyper ZIP on pandora (SHA-256
+`932f2d64ab6c38cb61ccdb16d5eb7190ee880221531154421b8bcfcc4718ab8a`)
+contains a local browser Lottie file. The b1191 error named the exported
+SplashActivity alias, not the original package. When a native alias moves
+the owner's JSON, rewrite the matching fancy manifest with the same
+resource rekeying used for custom icons. Charge the rewritten bytes to the
+copy budget. Preserve original paths and JSON payloads, including night
+variants, and keep local Lottie validation active. The unmodified saved ZIP
+passed import and application on pandora with original dynamic icons enabled.
