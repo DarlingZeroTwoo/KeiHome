@@ -59,11 +59,25 @@ internal class HostPublicIconArguments private constructor(
   }
 
   companion object {
+    private val maml = arrayOf(android.content.Context::class.java, PackageItemInfo::class.java,
+      android.content.pm.PackageManager::class.java)
+    private val timedMaml = arrayOf(*maml, java.lang.Long.TYPE)
+
+    // Both the short form and ResolveInfo converge on this PackageItemInfo overload.
+    // Hook only one level and leave explicit UserHandle requests to the host.
+    fun mamlEntry(type: Class<*>): Method? {
+      val methods = type.declaredMethods.filter {
+        it.name == "getIconDrawable" && it.returnType == Drawable::class.java &&
+          java.lang.reflect.Modifier.isStatic(it.modifiers)
+      }
+      return methods.singleOrNull { it.parameterTypes.contentEquals(timedMaml) }
+        ?: methods.singleOrNull { it.parameterTypes.contentEquals(maml) }
+    }
+
     fun resolve(method: Method): HostPublicIconArguments? = when {
       method.parameterTypes.contentEquals(arrayOf(PackageItemInfo::class.java, ApplicationInfo::class.java)) ->
         HostPublicIconArguments(0, 1)
-      method.parameterTypes.contentEquals(arrayOf(android.content.Context::class.java,
-        PackageItemInfo::class.java, android.content.pm.PackageManager::class.java)) ->
+      method.parameterTypes.contentEquals(maml) || method.parameterTypes.contentEquals(timedMaml) ->
         HostPublicIconArguments(1, null)
       else -> null
     }
@@ -327,12 +341,9 @@ internal class HostAppIconRuntime(
       it.name == "loadUnbadgedItemIcon" && it.returnType == Drawable::class.java &&
         it.parameterTypes.contentEquals(arrayOf(PackageItemInfo::class.java, ApplicationInfo::class.java))
     }.toMutableList()
-    runCatching { Class.forName("com.miui.maml.util.AppIconsHelper", false, classLoader) }
-      .getOrNull()?.declaredMethods?.filterTo(methods) {
-        it.name == "getIconDrawable" && it.returnType == Drawable::class.java &&
-          it.parameterTypes.contentEquals(arrayOf(android.content.Context::class.java,
-            PackageItemInfo::class.java, android.content.pm.PackageManager::class.java))
-      }
+    runCatching {
+      HostPublicIconArguments.mamlEntry(Class.forName("com.miui.maml.util.AppIconsHelper", false, classLoader))
+    }.getOrNull()?.let(methods::add)
     check(methods.isNotEmpty()) { "No authenticated application-icon API available" }
     for ((index, method) in methods.distinct().withIndex()) {
       val arguments = checkNotNull(HostPublicIconArguments.resolve(method))

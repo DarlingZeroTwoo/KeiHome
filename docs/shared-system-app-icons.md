@@ -235,3 +235,33 @@ known limits are retained under
 `.artifacts/research/sidebar-icons-20261110/`. Host/API matching alone is not
 visual acceptance, and AVD results do not establish physical-device performance
 or universal support for all OEM versions.
+
+## Non-launcher compatibility on pandora OS4.0.10.0.XBLCNXM (2026-12-12)
+
+Settings 17 (API 37, APK SHA-256 prefix `60f8a472`) and SecurityCenter
+13.8.1-261023.0.1 (`bec1ab84`) share a MAML dispatch point.
+`AppIconsHelper.getIconDrawable(Context, PackageItemInfo, PackageManager, long)`
+receives the three-argument calls and the timed ResolveInfo calls. Settings
+also calls it directly from permission headers, running processes and APK
+icon loaders. Select this one static Drawable method when present, falling
+back to the short overload on older hosts. Matching both would process
+delegated loads twice. Keep explicit UserHandle and raw package-name overloads
+outside the hook. The existing user and application identity checks still apply.
+
+The following checks cover static entry points. They do not establish that
+hooks loaded or that a particular icon was displayed. Device hashes and
+DexSQL results are under `.artifacts/research/nonhome-20261212/`. Settings
+and Bilibili checks used selected DEX files from the installed packages.
+
+| Scope | Build | Evidence |
+| --- | --- | --- |
+| system | Android 17 / API 37 | Configuration update, listener registration, profile visibility and registered callback accessors retain their signatures. |
+| SystemUI | 17.03.260226.r, plugin 18.3.2.91.0 | Notification initializer and drawable setter, status icon cache reads, island loader and cache, material mode and theme accessors remain present. |
+| IntentResolver | 2021-11 / 0 | Group binding writes mBoundInfo, reads icon and obtains the display drawable. The OEM loader still requests user badging. |
+| Theme Manager | 11.6.2.2 / 11622 | Installed bytes match the [previously validated archive](theme-import-compatibility.md). |
+| SecurityCenter | 40001381 | Matches the archived sidebar fixture above and shares the timed MAML entry. |
+| Settings | 17 / 37 | DEX 2–4 contain the callers and DEX 5 implements the overload chain. |
+| Bilibili | 9.23.0 / 9230300 | DEX 31 retains the Home activity and BoxWithConstraints footer with Crop, TopCenter, BottomCenter and the ten-argument BiliImage Compose ABI. |
+
+The launcher is outside this pass. Version labels and obfuscated class names
+are evidence only and do not select runtime hooks.
