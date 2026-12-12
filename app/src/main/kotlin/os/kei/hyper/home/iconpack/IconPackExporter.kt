@@ -832,14 +832,30 @@ internal class IconPackExporter(private val context: Context, private val limits
       val sizes = alias.paths.values.map { overlay.entrySize(it) ?: -1L }
       if (sizes.any { it < 0 || it > limits.maxEntryBytes || it > budget } ||
         sizes.sum() > budget - copied) continue
+      val manifests = linkedMapOf<String, ByteArray>()
+      var total = sizes.sum()
+      for ((destination, source) in alias.paths) {
+        if (!alias.movesLottie(destination)) continue
+        val original = requireNotNull(overlay.read(source, limits.maxEntryBytes.toInt(), check))
+        val rewritten = CustomIconResources.rekey(source, original, alias.target.packageName, alias.name).second
+        if (!original.contentEquals(rewritten)) {
+          manifests[destination] = rewritten
+          total += rewritten.size - original.size
+        }
+      }
+      if (total > budget - copied || manifests.values.any { it.size > limits.maxEntryBytes }) continue
       var aliasCopied = false
       for ((destination, source) in alias.paths) {
-        if (overlay.putAlias(destination, source, limits.maxEntryBytes.toInt(), check)) {
+        val manifest = manifests[destination]
+        if (manifest != null) {
+          overlay.putInMemory(destination, manifest)
+          aliasCopied = true
+        } else if (overlay.putAlias(destination, source, limits.maxEntryBytes.toInt(), check)) {
           aliasCopied = true
         }
       }
       if (aliasCopied) addedAliases[alias.name] = alias.target.packageName
-      copied += sizes.sum()
+      copied += total
     }
     return addedAliases
   }
