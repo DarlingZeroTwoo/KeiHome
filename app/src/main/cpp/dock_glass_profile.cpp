@@ -316,17 +316,23 @@ uint32_t RenderCid(const IconHighlightImage& im,size_t at,size_t bytes) {
     }
     return cid;
 }
-template<size_t N> size_t FindCalling(const IconHighlightImage& im,const DockPattern(&patterns)[N],
-                                    size_t call_offset,size_t target) {
-    size_t found=0;if(!target)return 0;
-    for(size_t i=0;i<im.range_count;++i) {const auto& range=im.ranges[i];if(!range.executable)continue;
-        for(size_t at=range.begin;at+4<=range.end;at+=4) {
-            if((Word(im,at)&patterns[0].mask(0))!=patterns[0].words[0]||
-               Branch(im,at+call_offset)!=target||!Role(im,at,patterns))continue;
-            if(found)return 0;found=at;
+template<size_t N> size_t FindCalling(const IndexedArm64Image& im,const DockPattern(&patterns)[N],
+                                      size_t call_offset,size_t target) {
+    size_t found=0;
+    if (!target) return 0;
+    bool indexed=true, ambiguous=false;
+    for (const auto& p : patterns) indexed &= im.Covers(p.words,p.masks,kDockMasks,p.count);
+    im.VisitCandidates(indexed,[&](size_t at,uint32_t first) {
+        for (const auto& p : patterns) {
+            if ((first&p.mask(0))!=p.words[0] || !Contains(im,at,call_offset+4) ||
+                Branch(im,at+call_offset)!=target || !Match(im,at,p)) continue;
+            if(found && found!=at) { ambiguous=true; return false; }
+            found=at;
+            break;
         }
-    }
-    return found;
+        return true;
+    });
+    return ambiguous ? 0 : found;
 }
 int32_t FrameSlot(uint32_t word) {
     const uint32_t offset=word>>12&511u;return int32_t(offset)-(offset&256u?512:0);

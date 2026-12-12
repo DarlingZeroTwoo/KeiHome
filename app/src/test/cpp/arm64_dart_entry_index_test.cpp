@@ -51,6 +51,27 @@ int main() {
         assert(matches(fallback, true) == matches(index, true));
     }
 
+    // A 1029-sized launcher must stay indexed. Never publish a partial prefix on overflow.
+    constexpr size_t capacity = IndexedArm64Image::kMaxEntries;
+    static_assert(capacity >= 72283);
+    std::vector<uint32_t> big((capacity + 1) * 2);
+    for (size_t i = 0; i < big.size(); i += 2) {
+        big[i] = kEntry[0].word;
+        big[i+1] = kEntry[1].word;
+    }
+    for (size_t size : {size_t{72283}, capacity, capacity + 1}) {
+        const IconHighlightRange range{0, size * 8, true};
+        const IconHighlightImage sample{reinterpret_cast<const uint8_t*>(big.data()), size * 8, &range, 1};
+        const IndexedArm64Image large(sample);
+        assert(large.Covers(kEntry, 2) == (size <= capacity));
+        visited = 0;
+        large.VisitCandidates(true, [&](size_t, uint32_t word) {
+            if (word == kEntry[0].word) ++visited;
+            return true;
+        });
+        assert(visited == size);
+    }
+
     // A new invocation indexes newly inserted entries; no cache crosses phases.
     entry(64);
     const IndexedArm64Image revalidated(image, 8);

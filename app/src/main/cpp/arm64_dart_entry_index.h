@@ -9,7 +9,7 @@
 // patches or reuse it for final publication revalidation.
 class IndexedArm64Image : public IconHighlightImage {
 public:
-    static constexpr size_t kMaxEntries = 65536;
+    static constexpr size_t kMaxEntries = 81920;  // 320 KiB, including headroom above 1029.
 
     explicit IndexedArm64Image(const IconHighlightImage& image,
                                size_t capacity = kMaxEntries)

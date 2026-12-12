@@ -297,7 +297,10 @@ bool ResolveIconDimming(const IconHighlightImage& image,
         const size_t slice_bytes = sizeof(kFolderDisableSlice) / sizeof(WordMask) * 4u;
         if (r.end - r.begin < slice_bytes) continue;
         for (size_t pc = r.begin; pc <= r.end - slice_bytes; pc += 4) {
-            if (Word(image, pc + 4u) != 0x37200260u) continue;
+            // The complete slice lies in this validated executable segment.
+            uint32_t guard;
+            memcpy(&guard, image.base + pc + 4u, sizeof(guard));
+            if (guard != 0x37200260u) continue;
             if (Call(image, pc) != is_disable) continue;
             if (!Matches(image, pc, kFolderDisableSlice)) continue;
             if (Call(image, pc + 0x34u) != set_state ||
