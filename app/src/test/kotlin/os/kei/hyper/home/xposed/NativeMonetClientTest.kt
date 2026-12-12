@@ -1095,7 +1095,7 @@ class NativeMonetClientTest {
       ),
     )
     assertEquals(
-      "launcher state=READY pid=1234 start=5678 caps=0xbfff recentsWb=false",
+      "launcher state=READY pid=1234 start=5678 caps=0x1bfff recentsWb=false",
       formatLauncherHandshakeDiagnostic(
         os.kei.hyper.home.status.NativeRuntimeState.READY,
         process,
