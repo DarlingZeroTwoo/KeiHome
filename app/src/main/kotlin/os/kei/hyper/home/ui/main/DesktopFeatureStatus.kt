@@ -133,7 +133,9 @@ internal fun desktopLabelStatus(
     ?.let { return it }
   // The producer emits this field only for a current process-validated ACK, including NATIVE.
   return desktopReceiverStatus(runtime, report, supported,
-    report != null && report.launcherLabelMode == state.saved?.nativeValue)
+    report != null && report.launcherLabelMode == state.saved?.nativeValue &&
+      (report.supportsLauncherCapability(LauncherRuntimeCapabilities.APPEARANCE) != true ||
+        report.launcherAppearance == state.options || (report.launcherAppearance == null && state.options == 0)))
 }
 
 internal fun desktopIconDimmingStatus(

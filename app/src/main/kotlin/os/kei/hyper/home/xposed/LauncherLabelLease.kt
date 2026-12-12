@@ -10,6 +10,9 @@ internal class LauncherLabelLease {
   fun acknowledgedMode(process: NativeMonetProcessIdentity?, now: Long, user: Int? = null): Int? =
     lease.acknowledged(process, user, now)?.and(3)
 
+  fun acknowledgedOptions(process: NativeMonetProcessIdentity?, now: Long, user: Int): Int? =
+    lease.acknowledged(process, user, now)?.ushr(2)
+
   fun synchronize(
     mode: Int,
     user: Int,

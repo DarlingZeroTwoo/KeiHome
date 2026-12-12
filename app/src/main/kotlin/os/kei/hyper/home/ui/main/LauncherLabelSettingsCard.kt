@@ -33,7 +33,7 @@ internal fun LauncherLabelSettingsCard(model: HomeViewModel) {
   val status = rememberDesktopOperationStatus(
     if (framework.readFailed) DesktopFeatureStatus.READ_FAILED
     else desktopLabelStatus(state, runtime, inScope, now, version, scopeChecking),
-    state.pending ?: state.saved, refreshes[5])
+    (state.pending ?: state.saved) to (state.pendingOptions ?: state.options), refreshes[5])
   Card(Modifier.fillMaxWidth().os4ContentSize(), insideMargin = PaddingValues(0.dp)) {
     OverlaySpinnerPreference(title = stringResource(R.string.launcher_labels_title),
       summary = stringResource(R.string.launcher_labels_summary),

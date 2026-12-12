@@ -305,6 +305,14 @@ class RuntimeStatusReportTest {
     assertFalse(legacy.acknowledgesDockGlass(os.kei.hyper.home.data.DockGlassChoice(true, verticalOffsetDp = 1)))
   }
 
+  @Test fun appearanceAckRequiresCurrentLabelSupportAndValidBits() {
+    val withOptions = ready.copy(launcherCapabilities = 65540, launcherLabelMode = 2, launcherAppearance = 14)
+    assertEquals(withOptions, RuntimeStatusReport.decode(withOptions.encode()))
+    assertNull(RuntimeStatusReport.decode(withOptions.copy(launcherAppearance = 3).encode()))
+    assertNull(RuntimeStatusReport.decode(withOptions.copy(launcherLabelMode = null).encode()))
+    assertNull(RuntimeStatusReport.decode(withOptions.copy(launcherCapabilities = 4).encode()))
+  }
+
   @Test fun labelAcknowledgementsRoundTripAndOldReportsRemainReadable() {
     for (mode in 0..2) {
       val report = ready.copy(launcherLabelMode = mode)

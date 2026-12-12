@@ -62,6 +62,7 @@ internal data class RuntimeStatusReport(
   val detail: String? = null,
   val iconTheme: SystemIconThemeReport? = null,
   val launcherLabelMode: Int? = null,
+  val launcherAppearance: Int? = null,
   val dockGlassEnabled: Boolean? = null,
   val dockGlassPid: Int? = null,
   val dockGlassStartTicks: Long? = null,
@@ -130,8 +131,9 @@ internal data class RuntimeStatusReport(
   // Schema 11 has 26 pipe-delimited fields; schemas 1..10 retain their field positions.
   // [23] MAML shared ZIP ACK (-1/0/1); [24] MAML deferred release ACK (-1/0/1);
   // [25] Background thread priority governance ACK (-1/0/1).
+  // Schema 13 appends the appearance ACK only for a supporting launcher.
   fun encode(): String = listOf(
-    "12", requestId, userId, moduleVersion, checkedAtElapsed, nativeState.name,
+    if (launcherAppearance == null) "12" else "13", requestId, userId, moduleVersion, checkedAtElapsed, nativeState.name,
     launcherPid ?: 0, launcherStartTicks ?: 0, refresh?.callbacks ?: -1,
     refresh?.completedAtMillis ?: 0,
     Base64.getEncoder().encodeToString(detail.orEmpty().take(400).toByteArray(Charsets.UTF_8)),
@@ -148,7 +150,7 @@ internal data class RuntimeStatusReport(
     launcherMamlZipReleaseEnabled?.let { if (it) 1 else 0 } ?: -1,
     launcherBgThreadPriorityEnabled?.let { if (it) 1 else 0 } ?: -1,
     launcherLabelBadgeDimmingActive?.let { if (it) 1 else 0 } ?: -1,
-  ).joinToString("|")
+  ).joinToString("|") + (launcherAppearance?.let { "|$it" } ?: "")
 
   companion object {
     const val FRESHNESS_MS = 30_000L
@@ -161,7 +163,7 @@ internal data class RuntimeStatusReport(
           (fields.size == 19 && fields[0] == "6") || (fields.size == 20 && fields[0] == "7") ||
           (fields.size == 21 && fields[0] == "8") || (fields.size == 23 && fields[0] == "9") ||
           (fields.size == 25 && fields[0] == "10") || (fields.size == 26 && fields[0] == "11") ||
-          (fields.size == 27 && fields[0] == "12"))) null else {
+          (fields.size == 27 && fields[0] == "12") || (fields.size == 28 && fields[0] == "13"))) null else {
         val state = NativeRuntimeState.valueOf(fields[5])
         val pid = fields[6].toInt().takeIf { it > 0 }
         val start = fields[7].toLong().takeIf { it > 0 }
@@ -174,6 +176,7 @@ internal data class RuntimeStatusReport(
           refresh = if (count >= 0 && refreshedAt > 0) IconRefreshReceipt(count, refreshedAt) else null,
           detail = String(Base64.getDecoder().decode(fields[10]), Charsets.UTF_8).takeIf { it.isNotEmpty() },
           iconTheme = fields.getOrNull(11)?.takeIf { it.isNotEmpty() }?.let(SystemIconThemeReport::decode),
+          launcherAppearance = fields.getOrNull(27)?.toInt(),
           launcherLabelMode = fields.getOrNull(12)?.toInt()?.takeIf { it in 0..2 },
           dockGlassEnabled = fields.getOrNull(13)?.toInt()?.takeIf { it in 0..1 }?.let { it == 1 },
           dockGlassPid = fields.getOrNull(14)?.toInt()?.takeIf { it > 0 },
@@ -212,6 +215,9 @@ internal data class RuntimeStatusReport(
               b == -1 || (b in 128..255 && it.launcherIconDimmingActive == true)
             })) &&
             (fields.size < 25 || (fields[23].toInt() in -1..1 && fields[24].toInt() in -1..1)) &&
+            (it.launcherAppearance == null || (it.launcherAppearance in 0..15 &&
+              it.launcherAppearance and 3 != 3 && it.launcherLabelMode != null &&
+              it.supportsLauncherCapability(LauncherRuntimeCapabilities.APPEARANCE) == true)) &&
             (fields.size < 27 || fields[26].toInt() in -1..1) &&
             (fields.size < 26 || fields[25].toInt() in -1..1) &&
             (state != NativeRuntimeState.READY || (pid != null && start != null))

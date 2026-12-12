@@ -57,6 +57,16 @@ class DesktopFeatureStatusTest {
     ))
   }
 
+  @Test fun previouslyConfirmedLabelModeDoesNotConfirmNewAppearance() {
+    val saved = LauncherLabelUiState(saved = LauncherLabelMode.NATIVE, options = 9)
+    val ack = report.copy(launcherCapabilities = 65540, launcherLabelMode = 0)
+    fun status(value: Int?) = desktopLabelStatus(saved, runtime.copy(report = ack.copy(launcherAppearance = value)),
+      true, now, version)
+    assertEquals(DesktopFeatureStatus.PENDING, status(null))
+    assertEquals(DesktopFeatureStatus.PENDING, status(1))
+    assertEquals(DesktopFeatureStatus.ACCEPTED, status(9))
+  }
+
   @Test fun matchingNativeConfigurationAcceptsAllFeatures() {
     assertStatuses(DesktopFeatureStatus.ACCEPTED)
     assertStatuses(DesktopFeatureStatus.ACCEPTED, runtime.copy(checking = true))
