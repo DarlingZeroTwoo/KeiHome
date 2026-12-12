@@ -11,6 +11,11 @@ identities match live inputs. For read-only status and log snapshots, use
 [device-inspect.py](../../../scripts/device-inspect.py) with
 `--serial SERIAL` before the subcommand.
 
+For a multi-stage Codex task, pick one reported surface and one exact fixture
+first. Name the observations that would pass or fail the requested device gate;
+a before/after capture should match device, display size, build, and state. Do
+not extend to another fixture or device just to turn a blocked gate green.
+
 ## Choose the checks
 
 - **App UI.** Use the focused groups in [testing.md](../../../docs/testing.md).
