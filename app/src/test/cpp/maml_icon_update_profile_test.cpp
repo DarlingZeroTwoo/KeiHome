@@ -35,12 +35,18 @@ int main(int argc, char** argv) {
         const std::string path(argv[i]);
         assert(s.proxyCall == full.proxyCall && s.clockCall == full.clockCall &&
                s.timerLoad == full.timerLoad && s.cover == full.cover &&
-               s.replacement == full.replacement);
+               s.replacement == full.replacement && s.copiesWidgetFields == full.copiesWidgetFields);
         if (path.find("/pad-5490/") != std::string::npos) {
-            assert(!s);
+            assert(s && s.copiesWidgetFields && !s.cover);
+            assert(s.proxyCall == 0x1295b48 && s.timerLoad == 0xb843b030);
+            for (size_t offset : {0x60, 0x64, 0x6c, 0x84, 0x88, 0x90, 0xa8, 0xb0, 0xc0}) {
+                bytes[0x1295b64 + offset] ^= 1;
+                assert(!resolve(bytes));
+                bytes[0x1295b64 + offset] ^= 1;
+            }
             continue;
         }
-        assert(s);
+        assert(s && !s.copiesWidgetFields);
         assert(bool(s.cover) == (path.find("/7722/") == std::string::npos));
         if (path.find("/7722/") != std::string::npos) {
             assert(s.proxyCall == 0x1352ee4 && s.timerLoad == 0xb843b030);

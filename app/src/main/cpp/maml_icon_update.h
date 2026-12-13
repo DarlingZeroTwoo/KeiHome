@@ -11,6 +11,7 @@ struct MamlIconUpdate {
     uint32_t timerLoad = 0;
     size_t cover = 0;
     uint32_t replacement = 0;
+    bool copiesWidgetFields = false;
     explicit operator bool() const { return proxyCall && clockCall && timerLoad; }
 };
 

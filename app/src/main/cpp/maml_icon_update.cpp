@@ -8,7 +8,7 @@
 
 extern "C" {
 extern const uint8_t kh_cover_start[], kh_cover_child[], kh_cover_wrapper[], kh_cover_read[], kh_cover_end[];
-extern const uint8_t kh_update_proxy[], kh_update_sync[], kh_update_clock[],
+extern const uint8_t kh_update_fields[], kh_update_proxy[], kh_update_sync[], kh_update_clock[],
     kh_update_refresh[];
 }
 
@@ -16,17 +16,18 @@ void InstallMamlIconUpdate(const IconHighlightImage& image, MamlIconUpdate updat
     if (!update) return;
     const auto base = uintptr_t(image.base);
     const uintptr_t calls[] = {base + update.proxyCall, base + update.clockCall, base + update.cover};
-    const uint8_t* entries[] = {kh_update_proxy, kh_update_clock, kh_cover_start};
+    const uint8_t* entries[] = {update.copiesWidgetFields ? kh_update_fields : kh_update_proxy,
+                                kh_update_clock, kh_cover_start};
     const uint8_t* original[] = {kh_update_sync, kh_update_refresh, kh_cover_read};
     const unsigned count = update.cover ? 3 : 2;
     const long page = sysconf(_SC_PAGESIZE);
     const auto offset = [](const uint8_t* label) {
-        return uintptr_t(label) - uintptr_t(kh_update_proxy);
+        return uintptr_t(label) - uintptr_t(kh_update_fields);
     };
     if (page <= 0 || offset(kh_cover_end) > size_t(page)) return;
     auto* code = static_cast<uint8_t*>(AllocateLauncherGlassCode(calls, count, page));
     if (!code) return;
-    memcpy(code, kh_update_proxy, offset(kh_cover_end));
+    memcpy(code, kh_update_fields, offset(kh_cover_end));
     memcpy(code + offset(kh_update_clock), &update.timerLoad, sizeof(update.timerLoad));
     if (update.cover) {
         // Load the same immutable widget that Visibility would select.

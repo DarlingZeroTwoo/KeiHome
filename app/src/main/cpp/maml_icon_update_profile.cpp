@@ -8,10 +8,29 @@ using namespace kh::arm64;
 // Verify the entire body of the two paths we can omit. In particular, Pad
 // also writes a tag into the proxy, so a match of the weak target alone is
 // insufficient there.
-bool sameProxy(const IconHighlightImage& im, size_t p) {
+bool sameProxy(const IconHighlightImage& im, size_t p, bool& copiesWidgetFields) {
     const auto w = [&](size_t at) { return ReadWord(im, p + at); };
     if (!p || !Contains(im, p, 0x80)) return false;
     const size_t weak = DecodeBranch26(im, p+0x28);
+    copiesWidgetFields = w(0x60) == 0x54000320;
+    size_t tail = 0x64;
+    if (copiesWidgetFields) {
+        if (!Contains(im, p, 0xc8)) return false;
+        const auto barrier = DecodeBranch26(im, p+0x50);
+        // Two compressed widget fields copied into the proxy, each with
+        // the same write barrier as the preceding weak-reference store.
+        const auto copy = [&](size_t at, uint32_t load, uint32_t store) {
+            return w(at) == load && w(at+4) == 0x8b1c8000 && w(at+8) == store &&
+                   w(at+12) == 0x385ff050 && w(at+16) == 0x385ff011 &&
+                   w(at+20) == 0x8a500a30 && w(at+24) == 0xea5c821f &&
+                   w(at+28) == 0x54000040 && DecodeBranch26(im, p+at+32) == barrier;
+        };
+        if (!copy(0x64, 0xb841b060, 0xb8017040) ||
+            !copy(0x88, 0xb8423060, 0xb801b040)) return false;
+        tail = 0xac;
+    } else if (w(0x60) != 0x540000e0) {
+        return false;
+    }
     return weak && ReadWord(im, weak) == 0xd2824382 && ReadWord(im, weak+4) == 0xf2a000a2 &&
            DecodeBranch26(im, weak+8, false) &&
            w(0) == 0xa9bf79fd && w(4) == 0xaa0f03fd && w(8) == 0xd10041ef &&
@@ -21,9 +40,9 @@ bool sameProxy(const IconHighlightImage& im, size_t p) {
            w(0x38) == 0xb8013040 && w(0x3c) == 0x385ff050 && w(0x40) == 0x385ff011 &&
            w(0x44) == 0x8a500a30 && w(0x48) == 0xea5c821f && w(0x4c) == 0x54000040 &&
            DecodeBranch26(im, p+0x50) && w(0x54) == 0xb840b023 && w(0x58) == 0x8b1c8063 &&
-           w(0x5c) == 0x6b16007f && w(0x60) == 0x540000e0 && w(0x64) == 0x9100c2c1 &&
-           w(0x68) == 0xb800f041 && w(0x6c) == 0xaa1603e0 && w(0x70) == 0xaa1d03ef &&
-           w(0x74) == 0xa8c179fd && w(0x78) == 0xd65f03c0 && DecodeBranch26(im, p+0x7c);
+           w(0x5c) == 0x6b16007f && w(tail) == 0x9100c2c1 &&
+           w(tail+4) == 0xb800f041 && w(tail+8) == 0xaa1603e0 && w(tail+12) == 0xaa1d03ef &&
+           w(tail+16) == 0xa8c179fd && w(tail+20) == 0xd65f03c0 && DecodeBranch26(im, p+tail+24);
 }
 
 // Copy only the proven timer displacement. Some earlier builds have one
@@ -145,7 +164,8 @@ MamlIconUpdate ResolveMamlIconUpdate(const Arm64DartEntryIndex& image) {
             w(0x94) != 0xf85f83a1 || w(0x9c) != 0xf85f83a1 ||
             w(0xa4) != 0xaa1603e0 || w(0xb0) != 0xd65f03c0) return true;
         const size_t proxy = DecodeBranch26(image, e+0x98);
-        if (proxy != e + 0xb4 || !sameProxy(image, proxy)) return true;
+        bool copiesWidgetFields = false;
+        if (proxy != e + 0xb4 || !sameProxy(image, proxy, copiesWidgetFields)) return true;
         const uint32_t timer = clockTimerLoad(image, DecodeBranch26(image, e+0xa0));
         if (!timer) return true;
         if (result) {
@@ -153,6 +173,7 @@ MamlIconUpdate ResolveMamlIconUpdate(const Arm64DartEntryIndex& image) {
             return false;
         }
         result = {e+0x98, e+0xa0, w(0x98), w(0xa0), timer};
+        result.copiesWidgetFields = copiesWidgetFields;
         return true;
     });
     if (result && getters == 1 && visibility == 1) {

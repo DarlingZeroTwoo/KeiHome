@@ -4,6 +4,26 @@
 .section .rodata.maml_icon_update,"a",%progbits
 .balign 8
 .global kh_update_proxy, kh_update_sync, kh_update_clock, kh_update_refresh, kh_update_end
+// Only the extended sync body copies these two fields. x0 and x2 are
+// overwritten by the stock callee before use. Keep x1 for every miss.
+.global kh_update_fields
+kh_update_fields:
+    ldur w0, [x1, #0xb]
+    cmp w0, w22
+    b.eq 1f
+    ldur w2, [x1, #0x1f]
+    cmp w2, w22
+    b.eq 1f
+    add x0, x0, x28, lsl #32
+    add x2, x2, x28, lsl #32
+    ldur w16, [x0, #0x1b]
+    ldur w17, [x2, #0x17]
+    cmp w16, w17
+    b.ne 1f
+    ldur w16, [x0, #0x23]
+    ldur w17, [x2, #0x1b]
+    cmp w16, w17
+    b.ne 1f
 kh_update_proxy:
     ldur w16, [x1, #0xb]
     cmp w16, w22

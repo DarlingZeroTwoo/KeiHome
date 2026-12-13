@@ -33,7 +33,7 @@ def pointer(vm, owner, offset, value):
     vm.mem_write(owner + offset, struct.pack("<I", value & 0xFFFFFFFF))
 
 
-def exercise(clock=False, old=False, expected_hit=False, **changes):
+def exercise(clock=False, old=False, extended=False, expected_hit=False, **changes):
     vm = uc.Uc(uc.UC_ARCH_ARM64, uc.UC_MODE_ARM)
     vm.mem_map(base, 0x2000)
     vm.mem_map(heap + 0x20000, 0x6000)
@@ -45,6 +45,11 @@ def exercise(clock=False, old=False, expected_hit=False, **changes):
     pointer(vm, proxy, 19, changes.get("weak", weak))
     pointer(vm, weak, 7, changes.get("target", state))
     pointer(vm, proxy, 15, changes.get("flag", null + 48))
+    if extended:
+        pointer(vm, widget, 27, weak)
+        pointer(vm, widget, 35, state)
+        pointer(vm, proxy, 23, changes.get("first", weak))
+        pointer(vm, proxy, 27, changes.get("second", state))
     pointer(vm, widget, 51, changes.get("is_clock", null + 48))
     # Poison the other layout so using a fixed timer offset always fails.
     pointer(vm, state, 0x3F if old else 0x3B, weak)
@@ -54,6 +59,8 @@ def exercise(clock=False, old=False, expected_hit=False, **changes):
     for i, value in registers.items():
         vm.reg_write(getattr(arm, f"UC_ARM64_REG_X{i}"), value)
     entry = offsets["kh_update_clock" if clock else "kh_update_proxy"]
+    if extended:
+        entry = offsets["kh_update_fields"]
     fallback = offsets["kh_update_refresh" if clock else "kh_update_sync"]
     end = registers[30] if expected_hit else base + fallback
     vm.emu_start(base + entry, end, count=40)
@@ -68,6 +75,11 @@ def exercise(clock=False, old=False, expected_hit=False, **changes):
 exercise(expected_hit=True)
 for key in ("widget", "proxy", "weak", "target", "flag"):
     exercise(**{key: null})
+exercise(extended=True, expected_hit=True)
+for key in ("widget", "proxy", "weak", "target", "flag", "first", "second"):
+    exercise(extended=True, **{key: null})
+exercise(extended=True, first=state)
+exercise(extended=True, second=weak)
 exercise(target=widget)
 exercise(flag=null + 32)
 for legacy in (False, True):
