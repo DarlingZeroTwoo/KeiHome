@@ -35,6 +35,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import os.kei.hyper.home.status.SingleIconRefresh
+import top.yukonga.miuix.kmp.basic.TextButton
 import os.kei.hyper.home.R
 import os.kei.hyper.home.data.AppIconPreviews
 import os.kei.hyper.home.ui.components.IconPreviewMode
@@ -68,6 +72,8 @@ internal fun AppIconDetailSheet(
   provenance: AppIconProvenance,
   activePackTitle: String?,
   isPreservedPreference: Boolean,
+  savedCustomTitle: String?,
+  originals: os.kei.hyper.home.data.IconPreviewRepository,
   onTogglePreserveOriginal: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -201,9 +207,57 @@ internal fun AppIconDetailSheet(
         AppIconDetailPreviewStage(previews = previews, colors = colors, mode = mode)
       }
       AppIconDetailSourceCard(row, source, provenance, activePackTitle, darkTheme)
+      if (row.installed && row.app.hasLauncher && row.app.userId >= 0) {
+        SingleIconActions(row, provenance, savedCustomTitle, isPreservedPreference)
+      }
       AppIconDetailRulesCard(provenance, darkTheme)
       if (row.installed) {
-        AppIconDetailApkDiagnosticsCard(row, darkTheme)
+        AppIconDetailApkDiagnosticsCard({ IconShapeInspection(row, originals, previews, mode) }, row, darkTheme)
+      }
+    }
+  }
+}
+
+@Composable
+private fun SingleIconActions(
+  row: IconBrowserRow,
+  provenance: AppIconProvenance,
+  savedCustomTitle: String?,
+  preserve: Boolean,
+) {
+  val scope = rememberCoroutineScope()
+  val context = LocalContext.current.applicationContext
+  var feedback by remember(row.key, savedCustomTitle, preserve, provenance) { mutableIntStateOf(0) }
+  val busy = feedback == R.string.browser_icon_sending
+  val note = when {
+    preserve && provenance.origin != IconOriginKind.PRESERVED_ORIGINAL -> stringResource(R.string.browser_icon_saved_keep)
+    !preserve && provenance.origin == IconOriginKind.PRESERVED_ORIGINAL -> stringResource(R.string.browser_icon_saved_restore)
+    !preserve && savedCustomTitle != null && provenance.customSelection == null ->
+      stringResource(R.string.browser_icon_saved_custom, savedCustomTitle)
+    else -> stringResource(R.string.browser_icon_refresh_hint)
+  }
+  GlassCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text(note, style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceSecondary)
+      TextButton(
+        text = stringResource(if (busy) feedback else R.string.browser_icon_refresh),
+        modifier = Modifier.fillMaxWidth().testTag("apps.detail.refresh"),
+        enabled = !busy,
+        onClick = {
+          if (!busy) {
+            feedback = R.string.browser_icon_sending
+            scope.launch {
+              feedback = when (SingleIconRefresh.request(context, row.app.packageName, row.app.userId)) {
+                SingleIconRefresh.SENT -> R.string.browser_icon_sent
+                SingleIconRefresh.UNAVAILABLE -> R.string.browser_icon_unavailable
+                else -> R.string.browser_icon_timeout
+              }
+            }
+          }
+        },
+      )
+      if (!busy && feedback != 0) {
+        Text(stringResource(feedback), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.primary)
       }
     }
   }

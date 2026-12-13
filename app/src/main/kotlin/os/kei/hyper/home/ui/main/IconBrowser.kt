@@ -40,7 +40,8 @@ internal data class IconBrowserSource(val revision: String, val pack: IconPackDe
   val dynamicPortedNames: Set<String> = emptySet(),
   val customAppliedNames: Set<String> = emptySet(),
   val mappingProvenancePresent: Boolean = false,
-  val hasShapeMaskConfig: Boolean = true)
+  val hasShapeMaskConfig: Boolean = true,
+  val customDigests: Map<String, String> = emptyMap())
 internal data class IconBrowserRow(val app: InstalledIconCapability, val entry: IconPackEntry?,
   val installed: Boolean = true, val dynamic: Boolean = false,
   val systemFallback: os.kei.hyper.home.data.SystemIconFallback? = null,
@@ -252,6 +253,7 @@ internal suspend fun readBrowserSource(context: Context, report: SystemIconTheme
         extraProvenancePresent = mappingProvenance != null,
         dynamicPortedNames = mappingProvenance?.dynamicPorted.orEmpty(),
         customAppliedNames = mappingProvenance?.customApplied.orEmpty(),
+        customDigests = mappingProvenance?.customDigests.orEmpty(),
         mappingProvenancePresent = mappingProvenance != null,
         hasShapeMaskConfig = hasShapeMaskConfig,
       )

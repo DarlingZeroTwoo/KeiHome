@@ -790,7 +790,9 @@ internal object IconPackHandoffs {
               }
               monetMs = (System.nanoTime() - monetStartNs) / 1_000_000L
 
-              val mappingSnapshot = mappingProvenance.snapshot().let { raw ->
+              val mappingSnapshot = mappingProvenance.snapshot().copy(
+                customDigests = custom.selections.associate { it.packageName to it.digest },
+              ).let { raw ->
                 if (customExclusions == null) raw
                 else raw.copy(
                   shieldedOriginal = raw.shieldedOriginal.filterNotTo(linkedSetOf(), customExclusions::containsName),

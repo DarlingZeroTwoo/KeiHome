@@ -148,4 +148,17 @@
   <string name="browser_action_copy_package">Copy package</string>
   <string name="browser_action_copied">Copied</string>
   <string name="browser_action_copied_package">Copied package: %1$s</string>
+  <string name="browser_icon_refresh">Refresh Home icon</string>
+  <string name="browser_icon_sending">Requesting refresh…</string>
+  <string name="browser_icon_refresh_hint">Ask the launcher to reload the current icon for this app. Unpublished changes stay pending.</string>
+  <string name="browser_icon_sent">System Launcher was notified. Check the icon on Home.</string>
+  <string name="browser_icon_unavailable">The launcher did not accept the request. Check the app and launcher connection.</string>
+  <string name="browser_icon_timeout">No confirmation received. Check module activation.</string>
+  <string name="browser_icon_saved_keep">Keeping the original icon is selected. Regenerate and apply the pack.</string>
+  <string name="browser_icon_saved_restore">Keeping the original icon is off. Regenerate and apply the pack.</string>
+  <string name="browser_icon_saved_custom">Your choice from %1$s could not be verified against the current icon. Regenerate and apply the pack.</string>
+  <string name="browser_icon_current">Current</string>
+  <string name="browser_icon_stock">APK · Default</string>
+  <string name="browser_icon_circle">APK · Circle</string>
+  <string name="browser_icon_compare_hint">Preview only. Both APK samples use the app artwork. A mask cannot restore pixels already cropped.</string>
 </resources>

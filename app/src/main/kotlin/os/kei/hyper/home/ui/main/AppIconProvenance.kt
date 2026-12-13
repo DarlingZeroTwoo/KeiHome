@@ -92,11 +92,12 @@ internal fun resolveAppIconProvenance(
   val pkg = row.app.packageName
   val matchedName = row.entry?.nativeName
   val preserved = row.installed && pkg in generation?.preservedIconPackages.orEmpty()
-  val customApplied = row.installed && row.entry != null && customSelection != null &&
-    generation?.customIconIdentity != null && (
-      source?.mappingProvenancePresent != true ||
-        (matchedName != null && (matchedName in source.customAppliedNames || pkg in source.customAppliedNames))
-      )
+  // A package can still use a published custom icon after the saved choices change.
+  // Only trust an exact provenance record or a verified legacy selection snapshot.
+  val customApplied = row.installed && matchedName != null && generation?.customIconIdentity != null &&
+    if (source.mappingProvenancePresent) {
+      matchedName in source.customAppliedNames || pkg in source.customAppliedNames
+    } else customSelection != null
   val extraApplied = if (row.installed && row.entry != null && !row.stockModFallback) {
     if (source?.extraProvenancePresent == true) {
       matchedName != null && (matchedName in source.extraAppliedNames || pkg in source.extraAppliedNames)

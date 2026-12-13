@@ -76,7 +76,7 @@ internal fun AppIconDetailSourceCard(
           )
           Text(
             when (provenance.origin) {
-              IconOriginKind.CUSTOM_ICON -> provenance.customSelection?.sourceTitle ?: activePackTitle
+              IconOriginKind.CUSTOM_ICON -> provenance.customSelection?.sourceTitle
                 ?: stringResource(R.string.status_unknown)
               IconOriginKind.APK_MONET_ADAPTED -> stringResource(R.string.browser_origin_subtitle_apk_monet)
               IconOriginKind.PRESERVED_ORIGINAL, IconOriginKind.APK_ORIGINAL -> row.app.packageName
@@ -171,6 +171,7 @@ internal fun AppIconDetailRulesCard(
 
 @Composable
 internal fun AppIconDetailApkDiagnosticsCard(
+  comparison: @Composable () -> Unit,
   row: IconBrowserRow,
   darkTheme: Boolean,
 ) {
@@ -186,6 +187,7 @@ internal fun AppIconDetailApkDiagnosticsCard(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       DetailSectionTitle(stringResource(R.string.browser_detail_section_apk))
       val diag = apkDiagnostics
+      if (diag?.drawableKind == ApkDrawableKind.ADAPTIVE_LAYERED) comparison()
       if (diag == null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Os4ShimmerPlaceholder(Modifier.fillMaxWidth(0.75f).height(14.dp), cornerRadius = 6.dp)

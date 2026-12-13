@@ -8,6 +8,22 @@ import org.junit.Test
 import os.kei.hyper.home.data.RecommendedIconMappings
 
 class IconMappingResolverTest {
+  @Test fun customDigestsRequireUnambiguousPublishedOwnership() {
+    val pkg = "os.demo.custom"
+    val digest = "a".repeat(64)
+    val snapshot = MappingProvenance.Snapshot(
+      customApplied = setOf(pkg),
+      customDigests = mapOf(pkg to digest, "other.app" to digest),
+    )
+    val bytes = MappingProvenance.encode(snapshot)
+    val decoded = requireNotNull(MappingProvenance.decode(bytes))
+    assertEquals(mapOf(pkg to digest), decoded.customDigests)
+    val duplicate = bytes + "custom-digest\t$pkg\t$digest\n".toByteArray()
+    assertTrue(requireNotNull(MappingProvenance.decode(duplicate)).customDigests.isEmpty())
+    val legacy = MappingProvenance.encode(snapshot.copy(customDigests = emptyMap()))
+    assertEquals(setOf(pkg), requireNotNull(MappingProvenance.decode(legacy)).customApplied)
+  }
+
   private fun art(name: String) = IconPackArtwork.Resource(IconDrawableName(name, "drawable"))
   private fun pack(vararg entries: IconPackEntry) = IconPackDescriptor(
     id = "apk:os.test.icons",

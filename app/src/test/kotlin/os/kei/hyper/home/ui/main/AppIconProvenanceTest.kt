@@ -22,6 +22,19 @@ import os.kei.hyper.home.iconpack.StoredIconPack
 import os.kei.hyper.home.iconpack.SystemIconFallbackManifest
 
 class AppIconProvenanceTest {
+  @Test fun localChangesDoNotRelabelAnUnrelatedPublishedChoice() {
+    val a = CustomIconSelection("os.test.a", "A", "id", "source", "art", "token", "a".repeat(64), 42)
+    val b = a.copy(packageName = "os.test.b", digest = "b".repeat(64))
+    val choices = listOf(a, b)
+    val snapshot = os.kei.hyper.home.iconpack.CustomIconSnapshot(choices, emptyMap())
+    val edited = listOf(a, b.copy(digest = "c".repeat(64)))
+    val digests = choices.associate { it.packageName to it.digest }
+    assertEquals(mapOf(a.packageName to a), verifiedCustomSelections(snapshot.identity, digests, edited))
+    assertTrue(verifiedCustomSelections(snapshot.identity, emptyMap(), edited).isEmpty())
+    assertTrue(verifiedCustomSelections(null, digests, choices).isEmpty())
+    assertEquals(2, verifiedCustomSelections(snapshot.identity, emptyMap(), choices).size)
+  }
+
   private fun capability(pkg: String, fallbackRecommended: Boolean = false) = InstalledIconCapability(
     label = pkg,
     packageName = pkg,
@@ -338,6 +351,13 @@ class AppIconProvenanceTest {
 
     val appliedSelection = customSelection.copy(packageName = appliedCustomPkg, appLabel = "Applied")
     val appliedRow = currentIconBrowserRow(capability(appliedCustomPkg), source)
+    // A later edit can invalidate the whole local snapshot. Keep the published origin,
+    // but never invent a pack title or attribute it to the current local choice.
+    val publishedOnly = resolveAppIconProvenance(appliedRow, source)
+    assertEquals(IconOriginKind.CUSTOM_ICON, publishedOnly.origin)
+    assertNull(publishedOnly.customSelection)
+    assertEquals(IconOriginKind.PACK_REDRAWN,
+      resolveAppIconProvenance(appliedRow, source.copy(mappingProvenancePresent = false)).origin)
     assertEquals(IconOriginKind.CUSTOM_ICON,
       resolveAppIconProvenance(appliedRow, source, customSelection = appliedSelection).origin)
   }

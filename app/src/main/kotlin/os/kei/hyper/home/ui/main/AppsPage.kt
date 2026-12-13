@@ -116,13 +116,8 @@ internal fun AppsPage(
       runCatching { CustomIconStore.selections(context) }.getOrDefault(emptyList())
     }
   }
-  val customSelections = remember(customIdentity, storeCustomSelections) {
-    if (customIdentity == null) emptyMap()
-    else {
-      val snapshot = CustomIconSnapshot(storeCustomSelections, emptyMap())
-      if (snapshot.identity == customIdentity) storeCustomSelections.associateBy { it.packageName }
-      else emptyMap()
-    }
+  val customSelections = remember(customIdentity, source?.customDigests, storeCustomSelections) {
+    verifiedCustomSelections(customIdentity, source?.customDigests.orEmpty(), storeCustomSelections)
   }
   val localConfig = LocalConfiguration.current
   val configKey = remember(localConfig.densityDpi, localConfig.locales) {
@@ -281,6 +276,8 @@ private fun AppsInspectionHost(
         provenance = provenance,
         activePackTitle = source?.pack?.displayName,
         isPreservedPreference = preservedPreference,
+        originals = model.previews,
+        savedCustomTitle = storeCustomSelections.firstOrNull { it.packageName == focused.app.packageName }?.sourceTitle,
         onTogglePreserveOriginal = {
           val pkg = focused.app.packageName
           val current = model.preferences.state.value.preservedIconPackages
@@ -311,4 +308,18 @@ private fun AppsInspectionHost(
       modifier = Modifier.fillMaxWidth(),
     )
   }
+}
+
+/** Old archives only identify the entire set. New archives can verify one app independently. */
+internal fun verifiedCustomSelections(
+  identity: String?,
+  digests: Map<String, String>,
+  choices: List<CustomIconSelection>,
+): Map<String, CustomIconSelection> {
+  if (identity == null || choices.isEmpty()) return emptyMap()
+  val allMatch = CustomIconSnapshot(choices, emptyMap()).identity == identity
+  return choices.filter { item ->
+    val expected = digests[item.packageName]
+    if (expected == null) allMatch else expected == item.digest
+  }.associateBy { it.packageName }
 }
