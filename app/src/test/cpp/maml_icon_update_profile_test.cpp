@@ -34,12 +34,14 @@ int main(int argc, char** argv) {
         const auto s = resolve(bytes), full = resolve(bytes, false);
         const std::string path(argv[i]);
         assert(s.proxyCall == full.proxyCall && s.clockCall == full.clockCall &&
-               s.timerLoad == full.timerLoad);
+               s.timerLoad == full.timerLoad && s.cover == full.cover &&
+               s.replacement == full.replacement);
         if (path.find("/pad-5490/") != std::string::npos) {
             assert(!s);
             continue;
         }
         assert(s);
+        assert(bool(s.cover) == (path.find("/7722/") == std::string::npos));
         if (path.find("/7722/") != std::string::npos) {
             assert(s.proxyCall == 0x1352ee4 && s.timerLoad == 0xb843b030);
             older = true;
@@ -53,6 +55,15 @@ int main(int argc, char** argv) {
             bytes[off] ^= 1;
             assert(!resolve(bytes));
             bytes[off] ^= 1;
+        }
+        assert(s.cover == 0x13e4324 && s.replacement == 0xf971fb60);
+        for (size_t site : {s.cover, size_t(0x13e42d8), size_t(0x13e432c),
+                            size_t(0x13e4454), size_t(0x13e4464), size_t(0x16f0624),
+                            size_t(0x13e45b4), size_t(0xda7044)}) {
+            bytes[site] ^= 1;
+            const auto changed = resolve(bytes);
+            assert(changed && !changed.cover);
+            bytes[site] ^= 1;
         }
         const auto copy = bytes;
         bytes.insert(bytes.end(), copy.begin(), copy.end());

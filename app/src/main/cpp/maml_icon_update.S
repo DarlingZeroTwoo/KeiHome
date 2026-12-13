@@ -45,3 +45,20 @@ kh_update_clock:
 kh_update_refresh:
 2:  nop
 kh_update_end:
+
+.balign 8
+.global kh_cover_start, kh_cover_child, kh_cover_wrapper, kh_cover_read, kh_cover_end
+kh_cover_start:
+    ldur x16, [x29, #-16]
+    add x17, x22, #0x30
+    cmp w16, w17
+    b.ne 1f
+kh_cover_child:
+    nop
+    stur x0, [x29, #-8]
+kh_cover_wrapper:
+    nop
+1:  mov x2, x3
+kh_cover_read:
+    nop
+kh_cover_end:

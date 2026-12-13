@@ -14,7 +14,7 @@ obj = max(Path("app/.cxx").rglob("maml_icon_update.S.o"), key=lambda p: p.stat()
 offsets = {
     line.split()[2]: int(line.split()[0], 16)
     for line in subprocess.check_output(["llvm-nm", str(obj)], text=True).splitlines()
-    if " kh_update_" in line
+    if " kh_update_" in line or " kh_cover_" in line
 }
 with tempfile.TemporaryDirectory() as directory:
     raw = Path(directory) / "reuse"
@@ -77,3 +77,33 @@ for legacy in (False, True):
     exercise(clock=True, old=legacy, is_clock=null)
     exercise(clock=True, old=legacy, widget=null)
 print("MAML update guards passed")
+
+
+def cover(visibility):
+    # Execute exactly the replacement load used by the Home 1029 pool.
+    pool, fp, lookup, wrapper = 0x40000, 0x30000, 0x13000, 0x14000
+    vm = uc.Uc(uc.UC_ARCH_ARM64, uc.UC_MODE_ARM)
+    vm.mem_map(base, 0x40000)
+    vm.mem_write(base, code)
+    vm.reg_write(arm.UC_ARM64_REG_X22, null)
+    vm.reg_write(arm.UC_ARM64_REG_X27, pool)
+    vm.reg_write(arm.UC_ARM64_REG_X29, fp)
+    vm.reg_write(arm.UC_ARM64_REG_X3, proxy)
+    vm.reg_write(arm.UC_ARM64_REG_X2, state)
+    vm.mem_write(fp - 24, struct.pack("<QQQ", weak, visibility, state))
+    vm.mem_write(pool + 0x63F0, struct.pack("<Q", widget))
+    vm.mem_write(base + offsets["kh_cover_child"], struct.pack("<I", 0xF971FB60))
+    for label, address in (("kh_cover_read", lookup), ("kh_cover_wrapper", wrapper)):
+        pc = base + offsets[label]
+        vm.mem_write(pc, struct.pack("<I", 0x14000000 | (address - pc) // 4))
+    hidden = visibility == null + 48
+    end = wrapper if hidden else lookup
+    vm.emu_start(base + offsets["kh_cover_start"], end, count=20)
+    assert vm.reg_read(arm.UC_ARM64_REG_PC) == end
+    assert vm.reg_read(arm.UC_ARM64_REG_X2) == (state if hidden else proxy)
+    assert vm.mem_read(fp - 24, 24) == struct.pack("<QQQ", weak, visibility, widget if hidden else state)
+
+
+for value in (null + 48, null + 32, null, widget):
+    cover(value)
+print("Live and hidden MAML covers passed")
