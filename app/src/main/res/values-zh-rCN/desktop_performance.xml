@@ -119,4 +119,10 @@
     <string name="desktop_perf_drawer_blur_help">适用于抽屉模式的视图模糊动画，保留原有的手势跟随和列表滚动。若感觉模糊变化突兀，可关闭此项。</string>
     <string name="desktop_perf_sheet_cap_drawer_blur">抽屉模糊 · %1$s</string>
     <string name="desktop_perf_blur_unavailable">当前系统桌面未找到兼容的模糊动画。</string>
+    <string name="desktop_perf_pill_drawer_idle">抽屉图标</string>
+    <string name="desktop_perf_drawer_idle_title">按需唤醒抽屉图标</string>
+    <string name="desktop_perf_drawer_idle_summary">首次加载抽屉时，等动态图标可见后再恢复刷新。</string>
+    <string name="desktop_perf_drawer_idle_help">减少抽屉关闭时的后台重绘。重启桌面后可验证首次加载。若图标显示异常，请关闭并重启桌面。</string>
+    <string name="desktop_perf_drawer_idle_unavailable">当前桌面不支持按可见性唤醒抽屉图标。</string>
+    <string name="desktop_perf_sheet_cap_drawer_idle">抽屉图标 · %1$s</string>
 </resources>

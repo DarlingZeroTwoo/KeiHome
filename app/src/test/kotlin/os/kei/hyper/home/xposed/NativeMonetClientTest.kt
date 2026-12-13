@@ -27,6 +27,21 @@ import org.junit.Test
 import os.kei.hyper.home.data.LauncherGlassStyle
 
 class NativeMonetClientTest {
+  @Test fun drawerIdleCommandHasAnIndependentCapability() {
+    for (enabled in listOf(false, true)) {
+      val request = NativeMonetProtocol.drawerIdleRequest(enabled)
+      val output = ByteArrayOutputStream()
+      assertFalse(NativeMonetProtocol.exchangeOnEstablished(
+        ByteArrayInputStream(ack()), output, NativeMonetProtocol.DRAWER_BLUR_CAPABILITY, request,
+      ))
+      assertEquals(0, output.size())
+      assertTrue(NativeMonetProtocol.exchangeOnEstablished(
+        ByteArrayInputStream(ack()), output, NativeMonetProtocol.DRAWER_IDLE_CAPABILITY, request,
+      ))
+      assertArrayEquals(words(magic, 1, 17, if (enabled) 1 else 0, 0, 0), output.toByteArray())
+    }
+  }
+
   @Test fun appearanceRequiresNativeSupportAndDoesNotChangeLegacyLabelMode() {
     for (options in 0..15) {
       if (options and 3 == 3) {
@@ -1087,7 +1102,7 @@ class NativeMonetClientTest {
   fun launcherHandshakeDiagnosticReportsRecentsWhiteBackingBitCleanly() {
     val process = NativeMonetProcessIdentity(pid = 1234, startTicks = 5678L)
     assertEquals(
-      "launcher state=READY pid=1234 start=5678 caps=0x7ffff recentsWb=true",
+      "launcher state=READY pid=1234 start=5678 caps=0xfffff recentsWb=true",
       formatLauncherHandshakeDiagnostic(
         os.kei.hyper.home.status.NativeRuntimeState.READY,
         process,
@@ -1095,7 +1110,7 @@ class NativeMonetClientTest {
       ),
     )
     assertEquals(
-      "launcher state=READY pid=1234 start=5678 caps=0x7bfff recentsWb=false",
+      "launcher state=READY pid=1234 start=5678 caps=0xfbfff recentsWb=false",
       formatLauncherHandshakeDiagnostic(
         os.kei.hyper.home.status.NativeRuntimeState.READY,
         process,

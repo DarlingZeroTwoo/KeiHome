@@ -7,6 +7,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuntimeStatusReportTest {
+  @Test fun drawerIdleReceiptIsIndependentAndStrict() {
+    val report = ready.copy(launcherCapabilities = LauncherRuntimeCapabilities.DRAWER_IDLE,
+      launcherAppearance = null, launcherDrawerIdleEnabled = false)
+    val restored = requireNotNull(RuntimeStatusReport.decode(report.encode()))
+    assertTrue(restored.acknowledgesDrawerIdle(false))
+    assertFalse(restored.acknowledgesDrawerIdle(true))
+    assertFalse(restored.acknowledgesDrawerBlur(false))
+    assertNull(restored.launcherAppearance)
+    assertNull(RuntimeStatusReport.decode(report.encode().dropLast(1) + "2"))
+    assertNull(RuntimeStatusReport.decode(report.encode().substringBeforeLast('|')))
+  }
+
   @Test fun transitionCapabilitiesRequireIndividualAcknowledgements() {
     val report = ready.copy(launcherCapabilities = LauncherRuntimeCapabilities.FOLDER_BLUR or
       LauncherRuntimeCapabilities.DRAWER_BLUR, launcherFolderBlurEnabled = false,
@@ -156,7 +168,7 @@ class RuntimeStatusReportTest {
   @Test fun capabilitiesAllowZeroAndRequireKnownBitsAndAResidentLauncherIdentity() {
     assertEquals(8192, LauncherRuntimeCapabilities.PERSISTENT_CHANNEL)
     assertEquals(16384, LauncherRuntimeCapabilities.RECENTS_WHITE_BACKING)
-    assertEquals(524287, LauncherRuntimeCapabilities.KNOWN)
+    assertEquals(1048575, LauncherRuntimeCapabilities.KNOWN)
     for (bits in 0..LauncherRuntimeCapabilities.KNOWN) {
       val report = ready.copy(launcherCapabilities = bits)
       if ((bits and 65536 == 0 || bits and 4 != 0) && (bits and 64 == 0 || bits and 16 != 0) && (bits and 128 == 0 || bits and 40 == 40))

@@ -119,4 +119,10 @@
     <string name="desktop_perf_drawer_blur_help">ドロワーモードのビューのぼかしに適用します。ジェスチャーの追従とスクロールは維持します。変化が気になる場合はオフにしてください。</string>
     <string name="desktop_perf_sheet_cap_drawer_blur">ドロワーのぼかし · %1$s</string>
     <string name="desktop_perf_blur_unavailable">対応するぼかしアニメーションが見つかりません。</string>
+    <string name="desktop_perf_pill_drawer_idle">ドロワーアイコン</string>
+    <string name="desktop_perf_drawer_idle_title">表示時にドロワーアイコンを再開</string>
+    <string name="desktop_perf_drawer_idle_summary">初回読み込み時に動的アイコンが表示されるまで更新を待ちます。</string>
+    <string name="desktop_perf_drawer_idle_help">閉じたドロワーの再描画を減らします。初回読み込みの確認にはホームを再起動してください。表示に問題があればオフにしてホームを再起動してください。</string>
+    <string name="desktop_perf_drawer_idle_unavailable">このホームでは利用できません。</string>
+    <string name="desktop_perf_sheet_cap_drawer_idle">ドロワーアイコン · %1$s</string>
 </resources>

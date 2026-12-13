@@ -76,7 +76,7 @@ internal class MonetColorMonitor(
   fun awaitStopped(deadlineNanos: Long): Boolean = lifecycle.awaitStopped(deadlineNanos) &&
     synchronizer.awaitStopped(deadlineNanos)
 
-  private enum class Material { BG_PRIORITY, FOLDER_BLUR, DRAWER_BLUR, ZIP_SHARE, ZIP_RELEASE, GLASS, DOCK, LABELS, DIMMING, THEME }
+  private enum class Material { BG_PRIORITY, FOLDER_BLUR, DRAWER_BLUR, DRAWER_IDLE, ZIP_SHARE, ZIP_RELEASE, GLASS, DOCK, LABELS, DIMMING, THEME }
 
   private inner class Watch(private val context: Context) : MonitorWorker {
     // In system_server, service calls can hold AMS/Settings locks on this thread.
@@ -145,6 +145,7 @@ internal class MonetColorMonitor(
         key == LauncherPerformancePreferences.KEY_BG_THREAD_PRIORITY -> Material.BG_PRIORITY
         key == LauncherPerformancePreferences.KEY_FOLDER_BLUR -> Material.FOLDER_BLUR
         key == LauncherPerformancePreferences.KEY_DRAWER_BLUR -> Material.DRAWER_BLUR
+        key == LauncherPerformancePreferences.KEY_DRAWER_IDLE -> Material.DRAWER_IDLE
         key == LauncherPerformancePreferences.KEY_MAML_ZIP_SHARE -> Material.ZIP_SHARE
         key == LauncherPerformancePreferences.KEY_MAML_ZIP_RELEASE -> Material.ZIP_RELEASE
         key == LauncherLabelPreferences.KEY || key == LauncherLabelPreferences.APPEARANCE -> Material.LABELS
@@ -266,6 +267,7 @@ internal class MonetColorMonitor(
             Material.BG_PRIORITY -> synchronizer.synchronizeBgThreadPriority(context, materialPreferences) { !closed }
             Material.FOLDER_BLUR -> synchronizer.synchronizeFolderBlur(context, materialPreferences) { !closed }
             Material.DRAWER_BLUR -> synchronizer.synchronizeDrawerBlur(context, materialPreferences) { !closed }
+            Material.DRAWER_IDLE -> synchronizer.synchronizeDrawerIdle(context, materialPreferences) { !closed }
             Material.ZIP_SHARE -> synchronizer.synchronizeMamlZipShare(context, materialPreferences) { !closed }
             Material.ZIP_RELEASE -> synchronizer.synchronizeMamlZipRelease(context, materialPreferences) { !closed }
             Material.GLASS -> synchronizer.synchronizeLauncherGlass(context, materialPreferences) { !closed }
@@ -285,7 +287,7 @@ internal class MonetColorMonitor(
             Material.LABELS -> onLauncherLabelsChanged()
             Material.DIMMING -> onLauncherIconDimmingChanged()
             Material.THEME -> onThemeMaterialsChanged()
-            Material.BG_PRIORITY, Material.FOLDER_BLUR, Material.DRAWER_BLUR, Material.ZIP_SHARE, Material.ZIP_RELEASE -> Unit
+            Material.BG_PRIORITY, Material.FOLDER_BLUR, Material.DRAWER_BLUR, Material.DRAWER_IDLE, Material.ZIP_SHARE, Material.ZIP_RELEASE -> Unit
           }
         } catch (failure: Exception) {
           if (!closed) onFailure(failure)

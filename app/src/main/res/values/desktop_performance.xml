@@ -119,4 +119,10 @@
     <string name="desktop_perf_drawer_blur_help">Applies to the view blur animation in drawer mode. Scrolling and gesture tracking keep their original timing. Turn this off if blur changes look abrupt.</string>
     <string name="desktop_perf_sheet_cap_drawer_blur">Drawer blur · %1$s</string>
     <string name="desktop_perf_blur_unavailable">This launcher does not expose a compatible blur animation.</string>
+    <string name="desktop_perf_pill_drawer_idle">Drawer icons</string>
+    <string name="desktop_perf_drawer_idle_title">Resume drawer icons when visible</string>
+    <string name="desktop_perf_drawer_idle_summary">Wait for animated drawer icons to become visible before starting updates on first load.</string>
+    <string name="desktop_perf_drawer_idle_help">Reduces redraws while the drawer is closed. Restart Home to test first load. If icons look wrong, turn this off and restart Home.</string>
+    <string name="desktop_perf_drawer_idle_unavailable">This launcher cannot defer drawer icon updates.</string>
+    <string name="desktop_perf_sheet_cap_drawer_idle">Drawer icons · %1$s</string>
 </resources>

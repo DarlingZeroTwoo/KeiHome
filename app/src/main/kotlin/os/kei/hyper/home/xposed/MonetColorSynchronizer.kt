@@ -127,6 +127,7 @@ internal class MonetColorSynchronizer(
   private val bgThreadPriority = LauncherPerformanceToggleLease()
   private val folderBlur = LauncherPerformanceToggleLease()
   private val drawerBlur = LauncherPerformanceToggleLease()
+  private val drawerIdle = LauncherPerformanceToggleLease()
   private val appearancePrimary = AppearancePrimaryResolver(iconTheme, hasAppearanceVariants)
   private val themeIdentityCache = ActiveThemeIdentityCache(iconTheme)
 
@@ -269,6 +270,19 @@ internal class MonetColorSynchronizer(
     }
     return drawerBlur.synchronize(enabled, user, SystemClock::elapsedRealtime, current) { attempted ->
       native.executeForProcess(context, LauncherBridgeCommand.SetDrawerBlur(enabled), attempted)
+    }
+  }
+  fun synchronizeDrawerIdle(baseContext: Context, preferences: SharedPreferences?, mayWrite: () -> Boolean): Boolean {
+    if (!mayWrite() || Thread.currentThread().isInterrupted) return false
+    val user = currentUserId() ?: return false
+    val context = contextForUser(baseContext, user) ?: return false
+    val enabled = os.kei.hyper.home.data.LauncherPerformancePreferences.readChoice(preferences).drawerIdle
+    val current = {
+      mayWrite() && !Thread.currentThread().isInterrupted && currentUserId() == user &&
+        os.kei.hyper.home.data.LauncherPerformancePreferences.readChoice(preferences).drawerIdle == enabled
+    }
+    return drawerIdle.synchronize(enabled, user, SystemClock::elapsedRealtime, current) { attempted ->
+      native.executeForProcess(context, LauncherBridgeCommand.SetDrawerIdle(enabled), attempted)
     }
   }
   private val materialIdentityGeneration = AtomicLong()
@@ -431,6 +445,8 @@ internal class MonetColorSynchronizer(
       greeting.capabilities and NativeMonetProtocol.FOLDER_BLUR_CAPABILITY != 0
     val drawerBlurAvailable = greeting != null &&
       greeting.capabilities and NativeMonetProtocol.DRAWER_BLUR_CAPABILITY != 0
+    val drawerIdleAvailable = greeting != null &&
+      greeting.capabilities and NativeMonetProtocol.DRAWER_IDLE_CAPABILITY != 0
     val perfCheckedAt = SystemClock.elapsedRealtime()
     val report = RuntimeStatusReport(
       requestId = request.id, userId = request.userId,
@@ -469,6 +485,9 @@ internal class MonetColorSynchronizer(
       ),
       launcherDrawerBlurEnabled = drawerBlur.acknowledgedEnabled(
         acknowledgementProcess.takeIf { drawerBlurAvailable }, request.userId, perfCheckedAt,
+      ),
+      launcherDrawerIdleEnabled = drawerIdle.acknowledgedEnabled(
+        acknowledgementProcess.takeIf { drawerIdleAvailable }, request.userId, perfCheckedAt,
       ),
       iconTheme = if (request.includeIconTheme && activeUser == request.userId) {
         fun describeForStatus(s: ThemeAppearanceVariants.ActiveAppearanceStatus?): SystemIconThemeReport {
