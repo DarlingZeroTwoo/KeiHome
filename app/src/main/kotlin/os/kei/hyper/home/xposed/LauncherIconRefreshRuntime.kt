@@ -1,5 +1,7 @@
 package os.kei.hyper.home.xposed
 
+import os.kei.hyper.home.status.RetirementSnapshot
+
 import android.util.Log
 import io.github.libxposed.api.XposedInterface
 import java.util.concurrent.TimeUnit
@@ -9,7 +11,10 @@ import java.util.concurrent.TimeUnit
  * callback dispatch/workers to [LauncherAppsDispatchCoordinator], hook installation to
  * [LauncherActivityConfigHook], and monitor lifecycles to [SystemServerReceiverHost].
  */
-internal class LauncherIconRefreshRuntime(private val xposed: XposedInterface) : ReloadableRuntime {
+internal class LauncherIconRefreshRuntime(
+  private val xposed: XposedInterface,
+  retirementSnapshot: () -> RetirementSnapshot,
+) : ReloadableRuntime {
   @Volatile private var hostLoader: ClassLoader? = null
   override val exportedHostLoader: ClassLoader?
     get() = hostLoader
@@ -38,6 +43,7 @@ internal class LauncherIconRefreshRuntime(private val xposed: XposedInterface) :
   )
 
   private val receiverHost: SystemServerReceiverHost = SystemServerReceiverHost(
+    retirementSnapshot = retirementSnapshot,
     xposed = xposed,
     lifecycle = lifecycle,
     iconTheme = iconTheme,

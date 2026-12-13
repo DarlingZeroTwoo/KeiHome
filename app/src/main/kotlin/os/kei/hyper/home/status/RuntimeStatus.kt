@@ -83,6 +83,8 @@ internal data class RuntimeStatusReport(
   val launcherDrawerBlurEnabled: Boolean? = null,
   val launcherDrawerIdleEnabled: Boolean? = null,
   val launcherLabelBadgeDimmingActive: Boolean? = null,
+  // Sent alongside the versioned report so older apps can still decode the core status.
+  val retirement: RetirementSnapshot? = null,
 ) {
   fun supportsLauncherCapability(capability: Int): Boolean? =
     launcherCapabilities?.takeIf {

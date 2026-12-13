@@ -1,6 +1,7 @@
 package os.kei.hyper.home.xposed
 
 import java.lang.ref.WeakReference
+import os.kei.hyper.home.status.RetirementSnapshot
 
 /**
  * Process-local evidence of retired loaders. A cleared weak reference does not prove full unload.
@@ -89,6 +90,12 @@ internal class RetiredGenerationLedger(
       (now - it.retiredAtNanos).coerceAtLeast(0L) / NANOS_PER_MILLI
     } ?: 0L
     return "pending=${entries.size} weakCleared=$weakCleared oldestAgeMs=$oldestAgeMs"
+  }
+
+  @Synchronized
+  fun snapshot(maintenance: RetirementSnapshot.Maintenance): RetirementSnapshot {
+    prune()
+    return RetirementSnapshot(entries.size, weakCleared, maintenance)
   }
 
   private fun prune() {

@@ -1,5 +1,7 @@
 package os.kei.hyper.home.xposed
 
+import os.kei.hyper.home.status.RetirementSnapshot
+
 import os.kei.hyper.home.status.withIdentity
 
 import android.content.Context
@@ -104,6 +106,7 @@ internal class AppearancePrimaryResolver(
  * written by this module from one selected by the user.
  */
 internal class MonetColorSynchronizer(
+  private val retirementSnapshot: () -> RetirementSnapshot,
   private val iconTheme: ActiveIconTheme,
   hasAppearanceVariants: () -> Boolean = { true },
   private val systemClassLoader: () -> ClassLoader? = { null },
@@ -535,7 +538,8 @@ internal class MonetColorSynchronizer(
     }
     if (!isCurrent() || currentUserId() != activeUser) return false
     return context.contentResolver.call(
-      RuntimeStatusInbox.AUTHORITY, RuntimeStatusInbox.REPORT_METHOD, report.encode(), null,
+      RuntimeStatusInbox.AUTHORITY, RuntimeStatusInbox.REPORT_METHOD, report.encode(),
+      android.os.Bundle().apply { putString(RetirementSnapshot.EXTRA, retirementSnapshot().encode()) },
     )?.getBoolean("accepted") == true
   }
 

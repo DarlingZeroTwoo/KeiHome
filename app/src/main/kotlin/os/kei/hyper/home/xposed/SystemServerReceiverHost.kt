@@ -1,5 +1,7 @@
 package os.kei.hyper.home.xposed
 
+import os.kei.hyper.home.status.RetirementSnapshot
+
 import android.content.Context
 import android.util.Log
 import io.github.libxposed.api.XposedInterface
@@ -16,6 +18,7 @@ import os.kei.hyper.home.status.RuntimeStatusProtocol
  * converted-icon DRM runtime, recent-task icon runtime, and Monet color synchronizer.
  */
 internal class SystemServerReceiverHost(
+  retirementSnapshot: () -> RetirementSnapshot,
   private val xposed: XposedInterface,
   private val lifecycle: IconRefreshReloadLifecycle,
   iconTheme: ActiveIconTheme,
@@ -78,6 +81,7 @@ internal class SystemServerReceiverHost(
   )
 
   val monetColorSynchronizer = MonetColorSynchronizer(
+    retirementSnapshot = retirementSnapshot,
     iconTheme = iconTheme,
     hasAppearanceVariants = { convertedIconRuntime?.hasAppearanceVariants() == true },
     systemClassLoader = { recentTaskLoader },

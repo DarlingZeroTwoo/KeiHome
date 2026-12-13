@@ -6,6 +6,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.*
+import os.kei.hyper.home.status.RetirementSnapshot.Maintenance
 import org.junit.Test
 
 class ModuleRetirementRecoveryTest {
@@ -48,6 +49,9 @@ class ModuleRetirementRecoveryTest {
       assertTrue(ready.await(6, TimeUnit.SECONDS))
       assertTrue(state.awaitMaintenance(2_000))
       assertEquals(2, collections.get())
+      assertEquals(Maintenance.REQUESTED, state.snapshot().maintenance)
+      assertEquals(1L, state.snapshot().cleared)
+      assertEquals(15, state.snapshot().pending)
       assertTrue(state.retire({ history.wire = it }) { publish -> publish(null); true })
       assertEquals(16, history.refs().size)
       assertTrue(reports.any { "pending=15 weakCleared=1" in it })
@@ -77,6 +81,7 @@ class ModuleRetirementRecoveryTest {
       assertFalse(request())
       assertTrue(failed.await(3, TimeUnit.SECONDS))
       assertTrue(state.awaitMaintenance(2_000))
+      assertEquals(Maintenance.UNAVAILABLE, state.snapshot().maintenance)
       now = 59_999_999_999L
       assertFalse(request())
       now++

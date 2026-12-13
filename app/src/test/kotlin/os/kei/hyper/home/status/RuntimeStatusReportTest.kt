@@ -7,6 +7,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuntimeStatusReportTest {
+  @Test fun retirementDiagnosticsAreOptionalAndDoNotChangeLegacyReports() {
+    val sample = RetirementSnapshot(4, 12, RetirementSnapshot.Maintenance.REQUESTED)
+    assertEquals(sample, RetirementSnapshot.decode(sample.encode()))
+    assertTrue(RuntimeStatusInbox.accept(ready.encode(), retirement = sample.encode()))
+    assertEquals(ready.copy(retirement = sample), RuntimeStatusInbox.reports.value)
+    assertEquals(ready.encode(), ready.copy(retirement = sample).encode())
+    for (invalid in listOf(null, "", "1|0|REQUESTED|", "-1|1|NONE", "17|2|NONE",
+      "3|-1|RUNNING", "3|${Long.MAX_VALUE}|NONE", "0|2|UNKNOWN")) {
+      assertNull(RetirementSnapshot.decode(invalid))
+      assertTrue(RuntimeStatusInbox.accept(ready.encode(), retirement = invalid))
+      assertEquals(ready, RuntimeStatusInbox.reports.value)
+    }
+  }
+
+
   @Test fun drawerIdleReceiptIsIndependentAndStrict() {
     val report = ready.copy(launcherCapabilities = LauncherRuntimeCapabilities.DRAWER_IDLE,
       launcherAppearance = null, launcherDrawerIdleEnabled = false)

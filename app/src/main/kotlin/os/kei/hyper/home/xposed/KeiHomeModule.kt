@@ -504,7 +504,7 @@ class KeiHomeModule : XposedModule() {
     oldHooks: List<XposedInterface.HookHandle> = emptyList(),
     reconcileAfterReload: Boolean = false,
   ) {
-    val runtime = LauncherIconRefreshRuntime(this)
+    val runtime = LauncherIconRefreshRuntime(this, reloadState::snapshot)
     launcherRefresh = runtime
     check(runtime.install(loader, oldService, oldHooks, reconcileAfterReload)) {
       "System-server icon refresh/native broker installation failed"

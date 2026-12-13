@@ -1,7 +1,9 @@
 package os.kei.hyper.home.xposed
 
-import java.util.concurrent.atomic.AtomicBoolean
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicBoolean
+import os.kei.hyper.home.status.RetirementSnapshot
+import os.kei.hyper.home.status.RetirementSnapshot.Maintenance
 
 /** Only bootstrap containers, weak references and the live host loader cross generations. */
 internal class ModuleReloadState(
@@ -15,7 +17,12 @@ internal class ModuleReloadState(
   private var ledger = RetiredGenerationLedger.restore(null)
   @Volatile private var acceptedState: Array<Any?>? = null
   private val transferring = AtomicBoolean(false)
-  private var maintenance = ModuleRetirementMaintenance()
+  @Volatile private var maintenance = ModuleRetirementMaintenance()
+  @Volatile private var lastMaintenance = Maintenance.NONE
+
+  fun snapshot(): RetirementSnapshot =
+    ledger.snapshot(if (maintenance.isRunning()) Maintenance.RUNNING else lastMaintenance)
+
   private var lastRecoveryNanos: Long? = null
   private var maintenanceStarted = false
 
@@ -64,6 +71,7 @@ internal class ModuleReloadState(
     if (references.size == RetiredGenerationLedger.MAX_PENDING) lastRecoveryNanos = nanoTime()
     maintenance.startWithSettle { awaitSettle ->
       for (reference in references) cleanRetiredLoader(reference)
+      lastMaintenance = Maintenance.CHECKED
       if (collectRetired == null || !ledger.needsCollection()) return@startWithSettle
       // Never hold a retired loader on the caller's stack while asking ART to collect.
       if (!awaitSettle(COLLECTION_SETTLE_MILLIS) || !ledger.needsCollection()) return@startWithSettle
@@ -82,7 +90,9 @@ internal class ModuleReloadState(
     val before = ledger.pendingCount
     try {
       collectRetired?.invoke()
+      lastMaintenance = Maintenance.REQUESTED
     } catch (failure: Exception) {
+      lastMaintenance = Maintenance.UNAVAILABLE
       report("collection unavailable (${failure.javaClass.simpleName})")
       return
     }
