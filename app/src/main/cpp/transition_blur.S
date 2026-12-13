@@ -111,7 +111,9 @@ kh_idle_start:
     cbz w16, 2f
     ldur w16, [x1, #0xb]
     add x16, x16, x28, lsl #32
-    ldur w16, [x16, #0x63]
+    // MamlIconWidget.tag. The optional global-key override at 0x63 is
+    // usually null and is not the tag used by the visibility callback.
+    ldur w16, [x16, #0x23]
     tbz w16, #0, 2f
     cmp w16, w22
     b.eq 2f
@@ -121,14 +123,62 @@ kh_idle_start:
     cmp x17, #94
     b.ne 2f
     ldur w17, [x16, #7]
-    cmp w17, #16
+    // One-byte string length is a tagged Smi. Match drawer_<index>_mamlIcon_
+    // or recommend_mamlIcon_ exactly, and require a nonempty app identifier.
+    cmp w17, #38
     b.lo 2f
-    ldur x16, [x16, #15]
-    ldr x17, 3f
+    cmp w17, #2048
+    b.hi 2f
+    str x16, [x15, #24]
+    ldur x17, [x16, #15]
+    ldr x16, 3f
     eor x16, x16, x17
     lsl x16, x16, #8
-    cbnz x16, 2f
-    add x2, x22, #0x30
+    cbnz x16, 5f
+    ldr x16, [x15, #24]
+    ldur w17, [x16, #7]
+    lsr w17, w17, #1
+    sub w17, w17, #18
+    cmp w17, #10
+    mov w2, #10
+    csel w17, w17, w2, ls
+    add x2, x22, #0x20
+    add x16, x16, #22
+    str w17, [x15, #24]
+7:  ldrb w17, [x16], #1
+    sub w17, w17, #'0'
+    cmp w17, #9
+    b.hi 2f
+    ldr w17, [x15, #24]
+    sub w17, w17, #1
+    str w17, [x15, #24]
+    ldrb w17, [x16]
+    cmp w17, #'_'
+    b.eq 6f
+    ldr w17, [x15, #24]
+    cbnz w17, 7b
+    b 2f
+5:  ldr x16, 8f
+    cmp x17, x16
+    b.ne 2f
+    ldr x16, [x15, #24]
+    ldur w17, [x16, #7]
+    cmp w17, #40
+    b.lo 2f
+    ldrb w17, [x16, #23]
+    cmp w17, #'d'
+    b.ne 2f
+    add x16, x16, #24
+6:  ldurh w17, [x16, #8]
+    mov x2, #0x5f6e
+    cmp w17, w2
+    add x2, x22, #0x20
+    b.ne 2f
+    ldr x16, [x16]
+    ldr x17, 9f
+    cmp x16, x17
+    b.ne 2f
+4:  add x2, x22, #0x30
 2:  ldr x17, [x15, #16]
     msr nzcv, x17
     ldp x16, x17, [x15], #32
@@ -136,6 +186,8 @@ kh_idle_back:
     nop
 .balign 8
 3:  .ascii "drawer_\0"
+8:  .ascii "recommen"
+9:  .ascii "_mamlIco"
 kh_idle_flag:
 1:  .quad 0
 kh_idle_end:

@@ -14,12 +14,15 @@ TransitionBlurSites ResolveTransitionBlur(const Arm64DartEntryIndex& im) {
         if (first != 0xa9bf79fd) return true;
         const auto w = [&](size_t i) { return ReadWord(im, i); };
         const auto call = [&](size_t i) { return DecodeBranch26(im, i); };
-        // MamlIconWidgetState.build reads the optional tag from the same widget
+        // MamlIconWidgetState.build reads the fallback tag from the same widget
         // layout as the initial visibility callback. Reject ambiguous layouts.
         if (w(e+8) == 0xd10141ef && w(e+0x44) == 0xb845b022 &&
             w(e+0x5c) == 0xb840b002 && w(e+0xb0) == 0xf81f03a4 &&
             w(e+0xb4) == 0xb8463041 && w(e+0xb8) == 0x8b1c8021 &&
-            w(e+0xbc) == 0x6b16003f && w(e+0xc0) == 0x54000241) ++tagReaders;
+            w(e+0xbc) == 0x6b16003f && w(e+0xc0) == 0x54000241 &&
+            w(e+0x484) == 0x540000a1 && w(e+0x488) == 0xb8423041 &&
+            w(e+0x48c) == 0x8b1c8021 && w(e+0x490) == 0xaa0103e9 &&
+            w(e+0x494) == 0x14000002 && w(e+0x498) == 0xaa0103e9) ++tagReaders;
         if (w(e+8) == 0xd100a1ef && w(e+12) == 0xf9400fa0 &&
             w(e+0x54) == 0xb840b022 && w(e+0x58) == 0x8b1c8042 &&
             w(e+0x64) == 0xb845b043 && w(e+0x6c) == 0x37200163) {

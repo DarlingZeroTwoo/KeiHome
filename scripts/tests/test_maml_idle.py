@@ -24,10 +24,10 @@ class MamlIdleTest(unittest.TestCase):
                 line("Maml:5 updateRefreshInterval:0ms"),
                 line("Maml:9 updateRefreshInterval:33ms"),
                 line(
-                    "MamlIconWidget _refreshMamlState: app drawer_0_key isResume=true reason=initialResume"
+                    "MamlIconWidget _refreshMamlState: app drawer_0_mamlIcon_key isResume=true reason=initialResume"
                 ),
                 line(
-                    "MamlIconWidget _refreshMamlState: app drawer_0_key isResume=false reason=visibilityDetector"
+                    "MamlIconWidget _refreshMamlState: app drawer_0_mamlIcon_key isResume=false reason=visibilityDetector"
                 ),
                 line(
                     "MamlVisibility | resume | tag=sd_maml_cell_1 reason=executeResume withAction=true"
@@ -37,6 +37,17 @@ class MamlIdleTest(unittest.TestCase):
         self.assertEqual(rates, {("archive", 0): 1, ("unknown", 33): 1})
         self.assertEqual((resumed, seen), (0, 1))
         self.assertEqual(reasons, {"executeResume": 1})
+
+    def test_counts_recommendations_separately_and_excludes_unrelated_tags(self):
+        lines = [line("Maml:1 updateRefreshInterval:0ms")]
+        for key in (
+            "drawer_12_mamlIcon_a", "recommend_mamlIcon_a", "drawer_other",
+            "recommend_mamlIcon_", "folder_icon_mamlIcon_a", "mamlIcon_a",
+        ):
+            lines.append(line(f"MamlIconWidget _refreshMamlState: app {key} isResume=true"))
+        self.assertEqual(summarize(lines)[1:3], (2, 2))
+        lines.append(line("MamlIconWidget _refreshMamlState: app recommend_mamlIcon_a isResume=false"))
+        self.assertEqual(summarize(lines)[1:3], (1, 2))
 
     def test_refuses_ambiguous_captures(self):
         with self.assertRaises(ValueError):

@@ -41,7 +41,10 @@ def summarize(lines):
             key, interval = update.groups()
             intervals[key] = int(interval)
         if "MamlIconWidget _refreshMamlState:" in message:
-            match = re.search(r" (drawer_\S+) isResume=(true|false) ", message)
+            match = re.search(
+                r" ((?:drawer_[0-9]{1,10}|recommend)_mamlIcon_\S+) isResume=(true|false)\b",
+                message,
+            )
             if match:
                 drawer[match[1]] = match[2] == "true"
         if "MamlVisibility | resume |" in message and "tag=sd_maml_cell_" in message:

@@ -24,6 +24,15 @@ int main(int argc, char** argv) {
         const auto fallback = resolve(b, false);
         assert(s.folder == fallback.folder && s.drawer == fallback.drawer && s.drawerIdle == fallback.drawerIdle);
         printf("%s folder=%zx drawer=%zx\n", argv[i], s.folder, s.drawer);
+        if (strstr(argv[i], "/1029/")) {
+            // The tag and optional cache key are distinct fields.
+            constexpr size_t tagLoad = 0x13e3b84 + 0x488;
+            assert(b.size() >= tagLoad + 4);
+            b[tagLoad + 1] ^= 0x40;
+            const auto changed = resolve(b, true);
+            assert(!changed.drawerIdle && changed.folder == s.folder && changed.drawer == s.drawer);
+            b[tagLoad + 1] ^= 0x40;
+        }
         if (strstr(argv[i], "/1029/") || strstr(argv[i], "/0343/")) {
             assert(s.folder && s.drawer && s.drawerIdle);
             for (size_t delta : {0, 4, 8}) {
