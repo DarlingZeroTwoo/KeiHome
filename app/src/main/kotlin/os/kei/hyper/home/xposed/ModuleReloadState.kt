@@ -13,7 +13,9 @@ internal class ModuleReloadState(
   private val report: (String) -> Unit,
   private val collectRetired: (() -> Unit)? = null,
   private val nanoTime: () -> Long = System::nanoTime,
+  dexAccess: RetiredDexQueue.Access? = null,
 ) {
+  private val dex = dexAccess?.let { RetiredDexQueue(it, report) }
   private var ledger = RetiredGenerationLedger.restore(null)
   @Volatile private var acceptedState: Array<Any?>? = null
   private val transferring = AtomicBoolean(false)
@@ -28,11 +30,12 @@ internal class ModuleReloadState(
 
   fun restore(saved: Any?): Any? {
     if (saved !is Array<*> || saved.firstOrNull() != MAGIC) return saved
-    require(saved.javaClass === arrayOfNulls<Any>(0).javaClass && saved.size == 3) {
+    require(saved.javaClass === arrayOfNulls<Any>(0).javaClass && (saved.size == 3 || saved.size == 4 && dex != null)) {
       "Invalid module retirement state"
     }
     requireHostLoader(saved[1])
     ledger = RetiredGenerationLedger.restoreRequired(saved[2])
+    if (saved.size == 4) checkNotNull(dex).restore(saved[3], moduleLoader)
     report("adopted ${ledger.describe()}")
     return saved[1]
   }
@@ -55,7 +58,7 @@ internal class ModuleReloadState(
   // Called with transfer admission held. Only replace a worker after its thread has exited.
   // A refused reload has no successor to run adoption maintenance.
   private fun recoverAtCapacity() {
-    if (collectRetired == null || ledger.pendingCount != RetiredGenerationLedger.MAX_PENDING) return
+    if (collectRetired == null || hasCapacity()) return
     if (maintenance.isRunning()) return
     val now = nanoTime()
     lastRecoveryNanos?.let { if (now - it < RECOVERY_COOLDOWN_NANOS) return }
@@ -67,11 +70,15 @@ internal class ModuleReloadState(
 
   private fun startSweep() {
     val references = ledger.pendingReferences()
-    if (references.isEmpty()) return
-    if (references.size == RetiredGenerationLedger.MAX_PENDING) lastRecoveryNanos = nanoTime()
+    if (references.isEmpty() && (dex?.pending ?: 0) == 0) return
+    if (!hasCapacity()) lastRecoveryNanos = nanoTime()
     maintenance.startWithSettle { awaitSettle ->
       for (reference in references) cleanRetiredLoader(reference)
       lastMaintenance = Maintenance.CHECKED
+      if (dex != null) {
+        maintainDex(dex, awaitSettle)
+        return@startWithSettle
+      }
       if (collectRetired == null || !ledger.needsCollection()) return@startWithSettle
       // Never hold a retired loader on the caller's stack while asking ART to collect.
       if (!awaitSettle(COLLECTION_SETTLE_MILLIS) || !ledger.needsCollection()) return@startWithSettle
@@ -84,6 +91,26 @@ internal class ModuleReloadState(
         if (ledger.pendingCount >= HIGH_WATER) requestCollection()
       }
     }
+  }
+
+  private fun hasCapacity() = ledger.canRetire() && (dex?.pending ?: 0) < RetiredDexQueue.MAX_PENDING
+
+  // Allow startup and receiver unregistration to settle. Waits are cancellable and finite.
+  // A guard can become ready on a later handoff without ever requesting an explicit GC.
+  private fun maintainDex(queue: RetiredDexQueue, wait: (Long) -> Boolean) {
+    queue.drain()
+    if (!wait(5_000L)) return
+    queue.drain()
+    if (collectRetired != null && (ledger.needsCollection() || queue.pending >= 4) &&
+      queue.allowHint(nanoTime())) {
+      requestCollection()
+      queue.drain()
+    }
+    for (delay in listOf(5_000L, 20_000L, 60_000L)) {
+      if (queue.pending == 0 || !wait(delay)) return
+      queue.drain()
+    }
+    report("maintenance complete ${ledger.describe()} dexPending=${queue.pending}")
   }
 
   private fun requestCollection() {
@@ -128,11 +155,11 @@ internal class ModuleReloadState(
     stopOwner: ((Any?) -> Unit) -> Boolean,
   ): Boolean {
     acceptedState?.let { publish(it); return true }
-    if (!ledger.canRetire()) {
+    if (!hasCapacity()) {
       // A rapid retry must not cancel the only remaining chance to free a slot.
       recoverAtCapacity()
-      if (!ledger.canRetire()) {
-        report("deferred ${ledger.describe()}")
+      if (!hasCapacity()) {
+        report("deferred ${ledger.describe()} dexPending=${dex?.pending ?: 0}")
         return false
       }
     }
@@ -140,7 +167,9 @@ internal class ModuleReloadState(
       report("deferred: previous-generation maintenance still active")
       return false
     }
-    val envelope = arrayOf<Any?>(MAGIC, null, ledger.snapshotWith(moduleLoader, label))
+    val ledgerState = ledger.snapshotWith(moduleLoader, label)
+    val envelope = if (dex == null) arrayOf<Any?>(MAGIC, null, ledgerState)
+      else arrayOf<Any?>(MAGIC, null, ledgerState, dex.exportWith(moduleLoader))
     var published = false
     val accepted = stopOwner { host ->
       requireHostLoader(host)

@@ -34,7 +34,9 @@ class KeiHomeModule : XposedModule() {
   private val reloadState by lazy {
     ModuleReloadState(requireNotNull(KeiHomeModule::class.java.classLoader), BuildConfig.VERSION_NAME,
       ModulePlatformRoots::release, { message -> log(Log.INFO, "KeiHomeRetirement", message) },
-      collectRetired = if (supportsRetiredCollectionHint(processName)) Runtime.getRuntime()::gc else null)
+      collectRetired = if (supportsRetiredCollectionHint(processName)) Runtime.getRuntime()::gc else null,
+      dexAccess = if (processName == "system" || processName == "system_server") ModuleDexAccess else null,
+    )
   }
 
   override fun onModuleLoaded(param: ModuleLoadedParam) {
