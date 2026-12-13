@@ -18,7 +18,7 @@ class RetiredDexQueueTest {
     override fun close(file: Any): Boolean { closed++; return succeed }
   }
   private fun queue() = RetiredDexQueue(access) {}
-  private fun first(wire: Array<Any?>) = (wire[2] as Array<*>).first() as Array<*>
+  private fun first(wire: Array<*>) = (wire[2] as Array<*>).first() as Array<*>
 
   @Test fun bothWitnessesAndALaterCollectionAreRequiredAcrossOwnerChanges() {
     val wire = queue().exportWith(loader)
@@ -76,5 +76,47 @@ class RetiredDexQueueTest {
     assertTrue(restored.allowHint(60_000_000_010L))
     wire[2] = arrayOf(first(wire), first(wire))
     assertThrows(IllegalArgumentException::class.java) { queue().restore(wire, active) }
+  }
+
+  @Test fun rejectsAStrongOrUnwitnessedRecordEvenWithAnOldCounter() {
+    val wire = queue().exportWith(loader)
+    val record = first(wire)
+    wire[2] = arrayOf(arrayOf(record[0], record[1], record[2], 0L))
+    assertThrows(IllegalArgumentException::class.java) { queue().restore(wire, active) }
+    wire[2] = arrayOf(arrayOf(record[0], record[1], arrayOf("not a dex"), null))
+    assertThrows(IllegalArgumentException::class.java) { queue().restore(wire, active) }
+    assertEquals(0, closed)
+  }
+
+  @Test fun failedPublicationAndRetryExportOneNeutralRecord() {
+    val state = ModuleReloadState(loader, "test", { "ok" }, {}, dexAccess = access)
+    var wire: Any? = null
+    assertThrows(IllegalStateException::class.java) {
+      state.retire({ wire = it; error("reject") }) { send -> send(null); true }
+    }
+    val old = first((wire as Array<*>)[3] as Array<*>)
+    assertTrue(state.retire({ wire = it }) { send -> send(null); true })
+    val next = first((wire as Array<*>)[3] as Array<*>)
+    assertSame(old[0], next[0])
+    assertSame(old[1], next[1])
+    assertTrue(state.retire({ assertSame(wire, it) }) { error("must not publish twice") })
+    assertEquals(0, closed)
+  }
+
+  @Test fun fullDexQueueDefersBeforeStoppingEvenIfLoaderHistoryWasPruned() {
+    val owners = List(RetiredDexQueue.MAX_PENDING + 1) { object : ClassLoader(null) {} }
+    var wire: Any? = null
+    owners.dropLast(1).forEach { owner ->
+      val state = ModuleReloadState(owner, "test", { "ok" }, {}, dexAccess = access)
+      state.restore(wire)
+      assertTrue(state.retire({ wire = it }) { send -> send(null); true })
+      val history = RetiredGenerationLedger.restoreRequired((wire as Array<*>)[2])
+      history.pendingReferences().forEach { it.clear() }
+    }
+    val state = ModuleReloadState(owners.last(), "test", { "ok" }, {}, dexAccess = access)
+    state.restore(wire)
+    assertEquals(0, state.snapshot().pending)
+    assertFalse(state.retire({ error("no export") }) { error("leave runtime installed") })
+    assertEquals(0, closed)
   }
 }

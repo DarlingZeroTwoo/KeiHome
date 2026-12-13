@@ -14,6 +14,9 @@ internal class ModuleReloadState(
   private val collectRetired: (() -> Unit)? = null,
   private val nanoTime: () -> Long = System::nanoTime,
   dexAccess: RetiredDexQueue.Access? = null,
+  private val quietMillis: Long = 5_000L,
+  private val trackDex: Boolean = true,
+  private val passive: Boolean = false,
 ) {
   private val dex = dexAccess?.let { RetiredDexQueue(it, report) }
   private var ledger = RetiredGenerationLedger.restore(null)
@@ -23,7 +26,7 @@ internal class ModuleReloadState(
   @Volatile private var lastMaintenance = Maintenance.NONE
 
   fun snapshot(): RetirementSnapshot =
-    ledger.snapshot(if (maintenance.isRunning()) Maintenance.RUNNING else lastMaintenance)
+    ledger.snapshot(lastMaintenance)
 
   private var lastRecoveryNanos: Long? = null
   private var maintenanceStarted = false
@@ -71,11 +74,15 @@ internal class ModuleReloadState(
   private fun startSweep() {
     val references = ledger.pendingReferences()
     if (references.isEmpty() && (dex?.pending ?: 0) == 0) return
+    // Passive packages have no registrations or callbacks. They stay worker-free below
+    // the backlog threshold, even if they receive frequent installation broadcasts.
+    if (passive && references.size < 4 && (dex?.pending ?: 0) < 4) return
     if (!hasCapacity()) lastRecoveryNanos = nanoTime()
     maintenance.startWithSettle { awaitSettle ->
-      for (reference in references) cleanRetiredLoader(reference)
+      lastMaintenance = Maintenance.RUNNING
+      if (!passive) for (reference in references) cleanRetiredLoader(reference)
       lastMaintenance = Maintenance.CHECKED
-      if (dex != null) {
+      if (dex != null && (trackDex || dex.pending > 0)) {
         maintainDex(dex, awaitSettle)
         return@startWithSettle
       }
@@ -99,22 +106,30 @@ internal class ModuleReloadState(
   // A guard can become ready on a later handoff without ever requesting an explicit GC.
   private fun maintainDex(queue: RetiredDexQueue, wait: (Long) -> Boolean) {
     queue.drain()
-    if (!wait(5_000L)) return
+    report("maintenance start ${queue.describe()}")
+    if (!wait(quietMillis)) return
     queue.drain()
     if (collectRetired != null && (ledger.needsCollection() || queue.pending >= 4) &&
       queue.allowHint(nanoTime())) {
       requestCollection()
       queue.drain()
     }
-    for (delay in listOf(5_000L, 20_000L, 60_000L)) {
+    for (delay in longArrayOf(5_000L, 20_000L, 60_000L)) {
       if (queue.pending == 0 || !wait(delay)) return
       queue.drain()
     }
-    report("maintenance complete ${ledger.describe()} dexPending=${queue.pending}")
+    // A quiet host may not run another GC after the phantom witness. Only the high-water
+    // case justifies a final bounded hint. Normal updates never wait here.
+    if (queue.pending >= HIGH_WATER && collectRetired != null && queue.allowHint(nanoTime())) {
+      requestCollection()
+      queue.drain()
+    }
+    report("maintenance complete ${ledger.describe()} ${queue.describe()}")
   }
 
   private fun requestCollection() {
     val before = ledger.pendingCount
+    val started = nanoTime()
     try {
       collectRetired?.invoke()
       lastMaintenance = Maintenance.REQUESTED
@@ -123,7 +138,7 @@ internal class ModuleReloadState(
       report("collection unavailable (${failure.javaClass.simpleName})")
       return
     }
-    report("collection before=$before ${ledger.describe()}")
+    report("collection before=$before ${ledger.describe()} callMs=${(nanoTime() - started) / 1_000_000L}")
   }
 
   private fun cleanRetiredLoader(reference: WeakReference<*>) {
@@ -168,8 +183,10 @@ internal class ModuleReloadState(
       return false
     }
     val ledgerState = ledger.snapshotWith(moduleLoader, label)
-    val envelope = if (dex == null) arrayOf<Any?>(MAGIC, null, ledgerState)
-      else arrayOf<Any?>(MAGIC, null, ledgerState, dex.exportWith(moduleLoader))
+    val envelope = when {
+      dex == null || !trackDex && dex.pending == 0 -> arrayOf<Any?>(MAGIC, null, ledgerState)
+      else -> arrayOf<Any?>(MAGIC, null, ledgerState, dex.exportWith(moduleLoader, trackDex))
+    }
     var published = false
     val accepted = stopOwner { host ->
       requireHostLoader(host)

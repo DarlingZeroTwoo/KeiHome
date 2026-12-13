@@ -44,9 +44,9 @@ internal class RetiredDexQueue(
   }
 
   /** Capture only this module's elements. No traversal of parent or shared loaders. */
-  fun exportWith(loader: ClassLoader): Array<Any?> {
+  fun exportWith(loader: ClassLoader, trackCurrent: Boolean = true): Array<Any?> {
     check(pending < MAX_PENDING)
-    val next = candidate ?: run {
+    val next = if (!trackCurrent) null else candidate ?: run {
       val files = try {
         access.ownedBy(loader).toList()
       } catch (e: Exception) {
@@ -95,12 +95,21 @@ internal class RetiredDexQueue(
     pending = entries.size
   }
 
+  // Summarize witnesses without resurrecting a retired loader via get().
+  fun describe(): String {
+    val live = entries.count { !it.weak.refersTo(null) }
+    val witnessed = entries.count { it.phantom.refersTo(null) }
+    val armed = entries.count { it.observed != null }
+    return "dexPending=$pending live=$live phantom=$witnessed fenced=$armed"
+  }
+
   /**
    * On ART the phantom witness can precede completion of ClassLinker cleanup. Require a
    * strictly later completed GC. Neither a timeout nor a successful hint permits a close.
    */
   fun drain() {
     var closed = 0
+    var retry = 0
     val iterator = entries.iterator()
     while (iterator.hasNext()) {
       val entry = iterator.next()
@@ -122,11 +131,12 @@ internal class RetiredDexQueue(
         iterator.remove()
         closed++
       } else {
+        retry++
         entry.observed = count
       }
     }
     pending = entries.size
-    if (closed != 0) report("DEX closed=$closed pending=$pending")
+    if (closed != 0 || retry != 0) report("DEX closed=$closed retry=$retry ${describe()}")
   }
 
   companion object {
