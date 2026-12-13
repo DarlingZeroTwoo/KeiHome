@@ -309,3 +309,31 @@ The AVD's Settings and SecurityCenter workers briefly deferred b0606 and later
 adopted updates in their original PIDs. The final b0627 AVD install yielded
 nine observed successful Java reloads. The actual native Launcher payload and
 CPU/frame-time impact are outside these measurements.
+
+### Recovery when an adoption cannot start
+
+In b1248 the existing collection budget also covers the system host. At every
+fourth generation with at least four unresolved loaders, or at capacity,
+the maintenance worker waits 250 ms, rechecks weak references and may request
+ART collection. With at least 12 still pending it waits another two seconds,
+rechecks, cleans remaining roots and can request one more collection. A
+subsequent handoff can cancel the wait without interrupting an active cleanup.
+ART may still pause the host during GC. There is no periodic GC task.
+
+If all 16 records are still live, admission preserves the current owner.
+A request at capacity can start another finite sweep after the previous
+worker exits and a 60-second cooldown passes. Repeated attempts during that
+sweep leave it running. Only cleared weak references make space. The normal
+framework or package-update retry must still request the next handoff.
+The module does not initiate reload from inside the refusal callback.
+
+Run `python3 scripts/checks.py hook-lifecycle --run` for deterministic tests
+of failure, cooldown, a late clear and successful replacement after saturation.
+An isolated ART check on pandora performed 40 handoffs using a fresh
+PathClassLoader and a loaded marker class each time. Thirty-six weak references
+cleared and four remained pending. This exercises the production ledger and
+worker with no LSPosed ownership roots. It cannot prove collection inside
+system_server. The same-process update to b1248 was still rejected there by
+the pre-fix owner at 16 pending and zero cleared. A successor cannot change
+the callback already resident in that process. Recheck after the new owner
+has loaded, measuring weak clearing and GC pauses separately.
