@@ -55,8 +55,8 @@
     <string name="desktop_perf_bg_prio_help">HyperOS 4 Launcher libraries (librust_maml_sdk.so, libapp_launcher.so, libresources_frb.so) hardcode 5 heavy background worker pools (maml-init-runti, maml-async-runt, maml-image-asyn, app-frb-pool, theme-frb-*; 20+ threads) to nice -20, competing 1:1 with 1.ui and 1.raster during cold start and folder bursts.\n\nWhen enabled, KeiHome uses a strict thread-name allowlist to normalize only those 5 pools to standard nice 0 (matching 1.io and launcher-loader), never touching 1.ui, 1.raster, IplrVk, or rt-launcher-mai. Turning it off immediately restores original nice values.</string>
 
     <string name="desktop_perf_idle_rate_title">Throttle idle dynamic icon frame rate</string>
-    <string name="desktop_perf_idle_rate_summary">Drop trigger-driven dynamic icons to 0 fps at rest</string>
-    <string name="desktop_perf_idle_rate_help">Many trigger-driven MAML dynamic icons (layer_animating_icons and fancy_icons) stay at 60 fps even after the back-home animation finishes, continuously redrawing on an idle desktop.\n\nWhen enabled, KeiHome normalizes eligible trigger-driven icon programs during icon pack generation so they keep their authored frame rate during return-to-home transitions and drop to 0 fps at rest. Regenerate or re-apply your icon pack after changing this setting.</string>
+    <string name="desktop_perf_idle_rate_summary">Stop continuous redraws for supported icons at rest</string>
+    <string name="desktop_perf_idle_rate_help">Some icons keep redrawing at 60 or 120 fps after initialization or a canceled transition. Supported icons drop to 0 fps while still and keep their original frame rate during the return animation. Widgets and other dynamic content can still refresh.\n\nAfter changing this setting, regenerate the icon pack or import it into Themes again and apply it.</string>
     <string name="desktop_perf_idle_rate_apply_note">Takes effect the next time you generate or re-apply an icon pack.</string>
 
     <string name="desktop_perf_entry_bottlenecks_title">Launcher bottlenecks &amp; toggle guide</string>

@@ -55,8 +55,8 @@
     <string name="desktop_perf_bg_prio_help">HyperOS 4 桌面的 librust_maml_sdk.so、libapp_launcher.so 与 libresources_frb.so 会将 5 组后台重线程池（maml-init-runti、maml-async-runt、maml-image-asyn、app-frb-pool、theme-frb-*，实机 20+ 线程）硬编码为最高优先级 nice -20，在冷启动或打开文件夹时与主渲染线程 1.ui / 1.raster 1:1 争抢大核。\n\n开启后，KeiHome 按严格白名单仅将上述 5 组后台池降至标准优先级 nice 0（与桌面自身 1.io / launcher-loader 一致），绝不改动 1.ui、1.raster、IplrVk 与 rt-launcher-mai；关闭后立即恢复原优先级。</string>
 
     <string name="desktop_perf_idle_rate_title">动态图标静止降帧</string>
-    <string name="desktop_perf_idle_rate_summary">返回桌面静止后自动降至 0 帧，降低持续渲染功耗</string>
-    <string name="desktop_perf_idle_rate_help">部分触发式 MAML 动态图标（layer_animating_icons 与 fancy_icons）在返回桌面动效结束后仍保持 60 帧空转重绘，持续消耗桌面 GPU/CPU 资源。\n\n开启后，生成或重新应用图标包时会自动规范化符合条件的触发式脚本：仅在返回桌面动效期间保留原帧率，静止后降至 0 帧等待下次触发。切换此开关后，重新生成或应用图标包即可生效。</string>
+    <string name="desktop_perf_idle_rate_summary">让支持的动态图标在静止时停止连续重绘</string>
+    <string name="desktop_perf_idle_rate_help">部分动态图标在初始化或取消返回桌面动画时会停在指定画面，却仍按 60 或 120 帧持续重绘。开启后，支持的图标在静止时降至 0 帧，播放返回动画时保留原帧率。桌面小部件和其他动态内容仍可正常刷新。\n\n更改后，请重新生成图标包或重新导入到主题壁纸并应用。</string>
     <string name="desktop_perf_idle_rate_apply_note">将在下次生成或重新应用图标包时生效</string>
 
     <string name="desktop_perf_entry_bottlenecks_title">桌面瓶颈与开关对照</string>

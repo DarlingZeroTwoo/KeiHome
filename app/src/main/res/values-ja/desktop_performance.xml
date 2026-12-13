@@ -55,8 +55,8 @@
     <string name="desktop_perf_bg_prio_help">HyperOS 4 ランチャーの librust_maml_sdk.so・libapp_launcher.so・libresources_frb.so は 5 組の重いバックグラウンドプール（maml-init-runti・maml-async-runt・maml-image-asyn・app-frb-pool・theme-frb-*、計 20+ スレッド）を最高優先度 nice -20 に固定しており、起動やフォルダ展開時に 1.ui / 1.raster と高性能コアを奪い合います。\n\n有効にすると厳格なホワイトリストで上記 5 組のみ標準の nice 0（1.io / launcher-loader と同等）へ調整し、1.ui・1.raster・IplrVk・rt-launcher-mai には一切触れません。オフにすると即座に元の優先度へ復元します。</string>
 
     <string name="desktop_perf_idle_rate_title">動的アイコンの静止時フレーム制限</string>
-    <string name="desktop_perf_idle_rate_summary">静止時にトリガー式動的アイコンを 0 fps に抑制</string>
-    <string name="desktop_perf_idle_rate_help">一部のトリガー式 MAML 動的アイコン（layer_animating_icons / fancy_icons）はホーム復帰アニメーション後も 60 fps で再描画を続けます。\n\n有効にすると、アイコンパックの生成・再適用時に対象プログラムを正規化し、復帰アニメーション中のみ元のフレームレートを保ち静止時は 0 fps で待機します。</string>
+    <string name="desktop_perf_idle_rate_summary">対応する動的アイコンの静止時の連続描画を停止</string>
+    <string name="desktop_perf_idle_rate_help">一部のアイコンは初期化時やホーム復帰のキャンセル時に静止したまま、毎秒 60 または 120 回描画されます。対応するアイコンは静止時に 0 fps になり、復帰アニメーション中は元のフレームレートを維持します。ウィジェットなどの更新は継続します。\n\n設定を変更したら、アイコンパックを再生成するか、テーマに再度インポートして適用してください。</string>
     <string name="desktop_perf_idle_rate_apply_note">次回のアイコンパック生成または再適用から反映されます</string>
 
     <string name="desktop_perf_entry_bottlenecks_title">ホーム画面の課題とスイッチ対応表</string>
