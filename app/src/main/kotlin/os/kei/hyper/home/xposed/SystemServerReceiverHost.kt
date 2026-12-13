@@ -28,6 +28,7 @@ internal class SystemServerReceiverHost(
   private val onPokeLauncher: (String) -> Boolean,
   private val onArchiveReplaced: () -> Unit,
   private val onSchedulePaletteRefresh: () -> Unit,
+  private val onNotifyIcon: (Context, String, Long, () -> Boolean) -> Int,
   private val onNotifyLauncherAppearance: (Context, () -> Boolean) -> Int,
   private val onPackageResourcesChanged: (String) -> Unit,
   private val onOverlayResourcesChanged: (String) -> Unit,
@@ -68,6 +69,7 @@ internal class SystemServerReceiverHost(
   val launcherControl = LauncherControlMonitor(
     navigationStatus = { navigationBackdropReady to navigationBackdrop.fingerprint() },
     notifyLauncher = onNotifyLauncherAppearance,
+    notifyIcon = onNotifyIcon,
     wallpaperPreferences = { xposed.getRemotePreferences(WallpaperDimmingPreferences.GROUP) },
     wallpaperSurfaces = { wallpaperSurfaces },
     onReady = { context, handler ->

@@ -275,19 +275,23 @@ internal class LauncherAppsDispatchCoordinator(
     }
   }
 
-  fun notifyLauncherOfAppearanceChange(context: Context, active: () -> Boolean): Int {
+  fun notifyLauncherOfAppearanceChange(context: Context, active: () -> Boolean): Int =
+    notifyIcon(context, BuildConfig.APPLICATION_ID, null, active)
+
+  fun notifyIcon(context: Context, packageName: String, serial: Long?, active: () -> Boolean): Int {
     val isCurrent = { active() && !lifecycle.retiring && !lifecycle.retired }
     if (!isCurrent()) return 0
     val launcherService = service ?: return 0
     val listeners = profile.snapshotListeners(launcherService, LAUNCHER_PACKAGE) ?: return 0
     val launcherApps = context.getSystemService(LauncherApps::class.java) ?: return 0
     val users = context.getSystemService(UserManager::class.java) ?: return 0
-    val packageName = BuildConfig.APPLICATION_ID
     var sent = 0
     for (listener in listeners) {
       for (user in profile.enabledProfiles(users, listener.owner).orEmpty()) {
         if (!isCurrent()) return sent
-        // The native item-change bridge updates the mounted titles and materials.
+        // Never broaden a stale profile serial to all profiles.
+        if (serial != null && (users.getSerialNumberForUser(user) != serial ||
+            !users.isUserUnlocked(user) || users.isQuietModeEnabled(user))) continue
         val installed = try {
           launcherApps.getApplicationInfo(packageName, 0, user) != null
         } catch (_: PackageManager.NameNotFoundException) {
@@ -304,7 +308,10 @@ internal class LauncherAppsDispatchCoordinator(
         }
       }
     }
-    if (sent > 0) xposed.log(Log.INFO, TAG, "Launcher appearance notification callbacks=$sent")
+    if (sent > 0) {
+      val kind = if (serial == null) "appearance" else "single icon"
+      xposed.log(Log.INFO, TAG, "Launcher $kind notification callbacks=$sent")
+    }
     return sent
   }
 

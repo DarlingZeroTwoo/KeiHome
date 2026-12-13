@@ -53,6 +53,7 @@ internal class LauncherIconRefreshRuntime(
     onPokeLauncher = dispatcher::pokeLauncher,
     onArchiveReplaced = ::onArchiveReplaced,
     onSchedulePaletteRefresh = dispatcher::schedulePaletteRefresh,
+    onNotifyIcon = dispatcher::notifyIcon,
     onNotifyLauncherAppearance = dispatcher::notifyLauncherOfAppearanceChange,
     onPackageResourcesChanged = dispatcher::schedulePackageRefresh,
     onOverlayResourcesChanged = dispatcher::scheduleOverlayRefresh,
