@@ -64,3 +64,27 @@ Pandora 范围验收。未启动 AVD，也未执行 [9258 全包发布流程](re
 本地 APK、mapping、安装及 API 102 回执在 `.artifacts/wired1213/candidate1214/`，
 主机和设备结果在 `.artifacts/release1214/`，视频和 trace 分别在
 `.artifacts/perf1213/` 和 `.artifacts/idle/`。重打包后重新核对产物身份。
+
+## 性能页面改版与验收归档（2026-12-14）
+
+上文 b1317 是改版前的基线。后续候选为 `1.23.0+gc0a16c2.b1320`，
+安装包及 mapping 在 `.artifacts/wired1213/perfUIFinal/`。这次复核覆盖
+Pandora 三个[性能子页](launcher-idle-rendering.md#桌面性能页面)、返回和诊断，
+全量 JVM 测试 2631 项通过。b1317 的完整性能采样不重复记为 b1320 的结果。
+
+本地清理后，原始 trace 和部分研究用 mapping 在原目录增加 `.zst` 后缀。
+分析前用 `zstd -d 文件.zst -o 输出文件` 解压。采样摘要、截图、视频、
+安装回执和候选 mapping 仍可直接查阅。中间 APK 使用 b1317 的完整 APK
+作为字典，**保留 candidate1214/keihome.apk**，移动归档时一起复制。
+文件原路径、字节数和 SHA-256 见 `.artifacts/cleanup1214/` 下的
+`compressed.jsonl` 和 `apks.jsonl`。以下示例从仓库根目录恢复一份实验包。
+
+```sh
+runs=.artifacts/wired1213
+zstd -d --patch-from="$runs/candidate1214/keihome.apk" \
+  "$runs/all1/keihome.apk.delta.zst" -o "$runs/all1/keihome.apk"
+shasum -a 256 "$runs/all1/keihome.apk"
+```
+
+对照该目录的 install.json 或清单检查摘要。构建缓存可以重新生成，
+不能用新构建的同版本 APK 代替差分字典。
