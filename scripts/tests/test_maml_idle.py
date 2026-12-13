@@ -3,9 +3,9 @@ import runpy
 import unittest
 from pathlib import Path
 
-summarize = runpy.run_path(str(Path(__file__).parents[1] / "perfetto/maml-idle.py"))[
-    "summarize"
-]
+module = runpy.run_path(str(Path(__file__).parents[1] / "perfetto/maml-idle.py"))
+summarize = module["summarize"]
+folder_states = module["folder_states"]
 
 
 def line(text, tag="flutter", pid=42):
@@ -13,6 +13,28 @@ def line(text, tag="flutter", pid=42):
 
 
 class MamlIdleTest(unittest.TestCase):
+    def test_folder_pairs_use_package_key_and_latest_state(self):
+        lines = [line(f"MamlIconWidget _refreshMamlState: {event}") for event in (
+            "a folder_icon_mamlIcon_7 isResume=true",
+            "b mamlIcon_7 isResume=true",
+            "a drawer_1_mamlIcon_7 isResume=true",
+            "a mamlIcon_9 isResume=true",
+        )]
+        self.assertFalse(folder_states(lines))
+        for key, value, state in (
+            ("", "true", "both"), ("folder_icon_", "false", "expanded"),
+            ("", "false", "paused"), ("folder_icon_", "true", "preview"),
+        ):
+            lines.append(line(f"MamlIconWidget _refreshMamlState: a {key}mamlIcon_7 isResume={value}"))
+            self.assertEqual(folder_states(lines), {state: 1})
+        lines.append(line("MamlIconWidget _refreshMamlState: a mamlIcon_7 isResume=true"))
+        lines.append(line("MamlIconWidget dispose: a mamlIcon_7 isFolderIcon=false"))
+        self.assertEqual(folder_states(lines), {"preview": 1})
+        lines.append(line("MamlIconWidget dispose: a folder_icon_mamlIcon_7 isFolderIcon=true"))
+        self.assertEqual(folder_states(lines), {"paused": 1})
+        with self.assertRaises(ValueError):
+            folder_states(lines + [line("other", pid=84)])
+
     def test_uses_latest_interval_and_drawer_state(self):
         rates, resumed, seen, reasons = summarize(
             [
