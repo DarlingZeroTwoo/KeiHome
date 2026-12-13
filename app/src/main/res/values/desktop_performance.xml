@@ -1,17 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_performance_title">Home screen performance</string>
-    <string name="desktop_performance_summary">Dynamic icon archive sharing, cleanup, thread priority &amp; throttling</string>
+    <string name="desktop_performance_summary">Background tasks, visibility, blur and icon frame rates</string>
 
-    <string name="desktop_perf_status_idle_title">Home screen performance options</string>
-    <string name="desktop_perf_status_partial_title">Performance optimizations partially active</string>
-    <string name="desktop_perf_status_all_title">All performance optimizations active</string>
     <string name="desktop_perf_status_restart_title">Restart Home screen to load update</string>
     <string name="desktop_perf_status_checking_title">Checking home screen performance</string>
     <string name="desktop_perf_status_error_title">Performance status unavailable</string>
 
-    <string name="desktop_perf_status_idle_summary">Repeated ZIP parsing, UI-thread cleanup, nice -20 worker pools, and idle redraws · Tap for diagnostics</string>
-    <string name="desktop_perf_status_active_summary">%1$d of %2$d optional optimizations active; built-in hot paths are enabled automatically. Tap for diagnostics.</string>
     <string name="desktop_perf_status_restart_summary">Home screen is still running an older native module. Restart it to unlock all live engine toggles.</string>
     <string name="desktop_perf_status_checking_summary">Reading launcher capabilities and optimization sync state…</string>
     <string name="desktop_perf_status_error_summary">Unable to read launcher performance state. Refresh or check LSPosed scope, or tap for details.</string>
@@ -26,13 +21,18 @@
     <string name="desktop_perf_pill_share">ZIP index</string>
     <string name="desktop_perf_pill_release">Async cleanup</string>
     <string name="desktop_perf_pill_bg_prio">Thread priority</string>
-    <string name="desktop_perf_pill_idle">Idle throttle</string>
-    <string name="desktop_perf_pill_builtin">Built-in · Active</string>
     <string name="desktop_perf_pill_on">On</string>
     <string name="desktop_perf_pill_off">Off</string>
 
-    <string name="desktop_perf_group_native">Launcher engine (live)</string>
-    <string name="desktop_perf_group_pack">Icon pack publication</string>
+    <string name="desktop_perf_group_native">Live settings</string>
+    <string name="desktop_perf_background">Background tasks</string>
+    <string name="desktop_perf_background_summary">Share theme data and reduce contention during animations</string>
+    <string name="desktop_perf_visibility">Refresh on demand</string>
+    <string name="desktop_perf_visibility_summary">Update drawer icons and carousel cards only when visible</string>
+    <string name="desktop_perf_transitions">Simpler transitions</string>
+    <string name="desktop_perf_transitions_summary">Reduce blur processing at the cost of less gradual folder and drawer transitions</string>
+    <string name="desktop_perf_group_status">Current status</string>
+    <string name="desktop_perf_group_pack">Icon packs · Regenerate and apply to take effect</string>
     <string name="desktop_perf_group_diagnostics">Diagnostics &amp; built-in optimizations</string>
 
     <string name="desktop_perf_maml_share_title">Share MAML theme ZIP directory</string>

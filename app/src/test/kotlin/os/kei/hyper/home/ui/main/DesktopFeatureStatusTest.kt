@@ -16,6 +16,18 @@ import os.kei.hyper.home.status.RuntimeStatusReport
 import os.kei.hyper.home.status.RuntimeStatusUiState
 
 class DesktopFeatureStatusTest {
+  @Test fun performanceGroupsCountOnlyConfirmedSupportedOptions() {
+    val ready = DesktopFeatureStatus.ACCEPTED
+    val missing = DesktopFeatureStatus.UNAVAILABLE
+    val restart = DesktopFeatureStatus.RESTART_REQUIRED
+    assertEquals(ready, performanceGroupStatus(listOf(ready, missing)))
+    assertEquals(missing, performanceGroupStatus(listOf(missing, missing)))
+    assertEquals(restart, performanceGroupStatus(listOf(ready, restart)))
+    assertEquals(DesktopFeatureStatus.ERROR, performanceGroupStatus(listOf(restart, DesktopFeatureStatus.TIMED_OUT)))
+    assertEquals(DesktopFeatureStatus.CHECKING, performanceGroupStatus(listOf(ready, DesktopFeatureStatus.PENDING)))
+    assertEquals(DesktopFeatureStatus.OUT_OF_SCOPE, performanceGroupStatus(listOf(DesktopFeatureStatus.OUT_OF_SCOPE)))
+  }
+
   private val now = 100_000L
   private val version = 123L
   private val dock = DockGlassUiState(saved = DockGlassChoice(enabled = true))

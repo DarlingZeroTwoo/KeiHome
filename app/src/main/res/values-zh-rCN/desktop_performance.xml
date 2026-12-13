@@ -1,17 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_performance_title">桌面性能</string>
-    <string name="desktop_performance_summary">动态图标共享、异步释放、后台优先级与降帧</string>
+    <string name="desktop_performance_summary">后台处理、按需刷新、模糊过渡与动态图标降帧</string>
 
-    <string name="desktop_perf_status_idle_title">桌面性能选项</string>
-    <string name="desktop_perf_status_partial_title">桌面性能优化已部分开启</string>
-    <string name="desktop_perf_status_all_title">已开启全部桌面性能优化</string>
     <string name="desktop_perf_status_restart_title">请重启系统桌面以加载新模块</string>
     <string name="desktop_perf_status_checking_title">正在检查桌面性能状态</string>
     <string name="desktop_perf_status_error_title">桌面性能状态读取失败</string>
 
-    <string name="desktop_perf_status_idle_summary">桌面存在 MAML 重复解析、同步释放、后台线程 -20 抢核与静止空转 · 点此查看诊断</string>
-    <string name="desktop_perf_status_active_summary">已开启 %1$d/%2$d 项可选优化，内置热路径已自动生效 · 点此查看诊断详情</string>
     <string name="desktop_perf_status_restart_summary">系统桌面仍在运行更新前的旧版原生模块，重启桌面后即可启用全部实时引擎开关</string>
     <string name="desktop_perf_status_checking_summary">正在读取系统桌面能力与优化开关同步状态…</string>
     <string name="desktop_perf_status_error_summary">无法读取当前桌面性能状态，请刷新或检查 LSPosed 作用域，也可点此查看说明</string>
@@ -26,13 +21,18 @@
     <string name="desktop_perf_pill_share">共享目录</string>
     <string name="desktop_perf_pill_release">异步释放</string>
     <string name="desktop_perf_pill_bg_prio">线程优先级</string>
-    <string name="desktop_perf_pill_idle">静止降帧</string>
-    <string name="desktop_perf_pill_builtin">内置优化 · 已启用</string>
     <string name="desktop_perf_pill_on">已开启</string>
     <string name="desktop_perf_pill_off">已关闭</string>
 
-    <string name="desktop_perf_group_native">桌面引擎实时优化</string>
-    <string name="desktop_perf_group_pack">图标包发布优化</string>
+    <string name="desktop_perf_group_native">实时优化</string>
+    <string name="desktop_perf_background">后台处理</string>
+    <string name="desktop_perf_background_summary">共享主题资源，减少后台任务对桌面动画的干扰</string>
+    <string name="desktop_perf_visibility">按需刷新</string>
+    <string name="desktop_perf_visibility_summary">仅在可见时刷新抽屉图标和轮播卡片</string>
+    <string name="desktop_perf_transitions">简化过渡</string>
+    <string name="desktop_perf_transitions_summary">减少模糊计算，文件夹和抽屉的模糊变化可能不够连贯</string>
+    <string name="desktop_perf_group_status">当前状态</string>
+    <string name="desktop_perf_group_pack">图标包优化 · 重新生成并应用后生效</string>
     <string name="desktop_perf_group_diagnostics">诊断与内置优化</string>
 
     <string name="desktop_perf_maml_share_title">共享 MAML 主题 ZIP 目录</string>

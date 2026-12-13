@@ -390,3 +390,15 @@ internal fun desktopRuntimeReport(
   !runtime.readFailed && !runtime.timedOut && it.isFresh(now) && it.moduleVersion == moduleVersion &&
     it.nativeState != NativeRuntimeState.INACTIVE_USER
 }
+
+// A partial capability set can still report a count for the controls that Home supports.
+internal fun performanceGroupStatus(statuses: List<DesktopFeatureStatus>): DesktopFeatureStatus = when {
+  statuses.any { it == DesktopFeatureStatus.ERROR || it == DesktopFeatureStatus.READ_FAILED ||
+    it == DesktopFeatureStatus.TIMED_OUT } -> DesktopFeatureStatus.ERROR
+  DesktopFeatureStatus.RESTART_REQUIRED in statuses -> DesktopFeatureStatus.RESTART_REQUIRED
+  DesktopFeatureStatus.OUT_OF_SCOPE in statuses -> DesktopFeatureStatus.OUT_OF_SCOPE
+  statuses.all { it == DesktopFeatureStatus.UNAVAILABLE } -> DesktopFeatureStatus.UNAVAILABLE
+  statuses.all { it == DesktopFeatureStatus.ACCEPTED || it == DesktopFeatureStatus.UNAVAILABLE } ->
+    DesktopFeatureStatus.ACCEPTED
+  else -> DesktopFeatureStatus.CHECKING
+}

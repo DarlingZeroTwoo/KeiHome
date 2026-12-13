@@ -1,17 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_performance_title">ホーム画面のパフォーマンス</string>
-    <string name="desktop_performance_summary">ZIP共有・非同期解放・スレッド優先度・静止時制限</string>
+    <string name="desktop_performance_summary">バックグラウンド処理、表示時の更新、ぼかしとアイコンのフレーム制限</string>
 
-    <string name="desktop_perf_status_idle_title">ホーム画面のパフォーマンス設定</string>
-    <string name="desktop_perf_status_partial_title">パフォーマンス最適化を一部有効化中</string>
-    <string name="desktop_perf_status_all_title">すべてのパフォーマンス最適化が有効</string>
     <string name="desktop_perf_status_restart_title">更新反映のためホーム画面を再起動</string>
     <string name="desktop_perf_status_checking_title">パフォーマンス状態を確認中</string>
     <string name="desktop_perf_status_error_title">パフォーマンス状態を取得できません</string>
 
-    <string name="desktop_perf_status_idle_summary">ZIP 再解析・同期解放・nice -20 競合・静止時描画を軽減できます · タップして診断</string>
-    <string name="desktop_perf_status_active_summary">任意最適化 %1$d/%2$d 件が有効、内蔵最適化は自動有効 · タップして詳細を表示</string>
     <string name="desktop_perf_status_restart_summary">ホーム画面が旧ネイティブモジュールで動作中です。再起動するとすべての即時スイッチを有効化できます。</string>
     <string name="desktop_perf_status_checking_summary">ランチャー機能と同期状態を読み込んでいます…</string>
     <string name="desktop_perf_status_error_summary">ランチャーのパフォーマンス状態を読み取れませんでした。更新または LSPosed スコープを確認してください。</string>
@@ -26,13 +21,18 @@
     <string name="desktop_perf_pill_share">ZIP 共有</string>
     <string name="desktop_perf_pill_release">非同期解放</string>
     <string name="desktop_perf_pill_bg_prio">スレッド優先度</string>
-    <string name="desktop_perf_pill_idle">静止時制限</string>
-    <string name="desktop_perf_pill_builtin">内蔵最適化 · 有効</string>
     <string name="desktop_perf_pill_on">オン</string>
     <string name="desktop_perf_pill_off">オフ</string>
 
-    <string name="desktop_perf_group_native">ランチャーエンジン（即時反映）</string>
-    <string name="desktop_perf_group_pack">アイコンパック生成時の最適化</string>
+    <string name="desktop_perf_group_native">すぐに反映される設定</string>
+    <string name="desktop_perf_background">バックグラウンド処理</string>
+    <string name="desktop_perf_background_summary">テーマのデータを共有し、アニメーション中の処理負荷を軽減します</string>
+    <string name="desktop_perf_visibility">表示時に更新</string>
+    <string name="desktop_perf_visibility_summary">ドロワーのアイコンとカルーセルカードを表示中だけ更新します</string>
+    <string name="desktop_perf_transitions">切り替え効果の簡略化</string>
+    <string name="desktop_perf_transitions_summary">ぼかしの処理を減らします。フォルダーやドロワーのぼかしが段階的に変化します</string>
+    <string name="desktop_perf_group_status">現在の状態</string>
+    <string name="desktop_perf_group_pack">アイコンパックの再生成と適用後に反映</string>
     <string name="desktop_perf_group_diagnostics">診断と内蔵最適化</string>
 
     <string name="desktop_perf_maml_share_title">MAML テーマ ZIP 目録を共有</string>
