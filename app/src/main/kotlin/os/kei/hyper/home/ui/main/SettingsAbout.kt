@@ -10,7 +10,6 @@ import android.os.UserManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -98,7 +97,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Log1
 import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
-import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -261,8 +260,8 @@ private fun AboutAppIcon(model: HomeViewModel) {
   val colors = remember(monet.snapshot) { previewColors(monet.snapshot) }
   CurrentAppearanceIcon(previews, monet.snapshot?.monochrome?.enabled == true, colors, Modifier.size(96.dp)) {
     Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
-      modifier = Modifier.size(96.dp).squircleClip(25.dp)
-        .background(androidx.compose.ui.res.colorResource(R.color.ic_launcher_background)))
+      modifier = Modifier.size(96.dp)
+        .squircleSurface(androidx.compose.ui.res.colorResource(R.color.ic_launcher_background), 25.dp))
   }
 }
 

@@ -33,10 +33,16 @@ import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
+internal data class KeiHomePalettePreviewState(
+  val useMonet: Boolean = false,
+  val keyColor: Color? = null,
+)
+
 internal val LocalKeiHomeDarkTheme = staticCompositionLocalOf { false }
 internal val LocalKeiHomeScrollEndHaptic = staticCompositionLocalOf { true }
+internal val LocalKeiHomePalettePreview = staticCompositionLocalOf { KeiHomePalettePreviewState() }
 
-private fun Colors.withDarkStyle(style: AppDarkStyle): Colors {
+internal fun Colors.withDarkStyle(style: AppDarkStyle): Colors {
   val strength = when (style) {
     AppDarkStyle.ENHANCED -> return this
     AppDarkStyle.MEDIUM -> 0.09f
@@ -112,12 +118,14 @@ fun KeiHomeTheme(content: @Composable () -> Unit) {
   }
   val keyColor = palette?.takeIf { colorMode == os.kei.hyper.home.data.AppColorMode.FOLLOW_ICONS && useMonet }
     ?.families?.firstOrNull { it.name == "primary" }?.colors?.firstOrNull { it.tone == 50 }?.value
+    ?.let { androidx.compose.ui.graphics.Color(it) }
+  val palettePreview = remember(useMonet, keyColor) { KeiHomePalettePreviewState(useMonet, keyColor) }
   val controller = remember(appearance, useMonet, keyColor) {
     ThemeController(colorSchemeMode = when (appearance) {
       AppAppearance.SYSTEM -> if (useMonet) ColorSchemeMode.MonetSystem else ColorSchemeMode.System
       AppAppearance.LIGHT -> if (useMonet) ColorSchemeMode.MonetLight else ColorSchemeMode.Light
       AppAppearance.DARK -> if (useMonet) ColorSchemeMode.MonetDark else ColorSchemeMode.Dark
-    }, keyColor = keyColor?.let { androidx.compose.ui.graphics.Color(it) })
+    }, keyColor = keyColor)
   }
   val dark = when (appearance) {
     AppAppearance.SYSTEM -> isSystemInDarkTheme()
@@ -139,6 +147,7 @@ fun KeiHomeTheme(content: @Composable () -> Unit) {
   val shimmerClock = os.kei.hyper.home.ui.components.rememberOs4ShimmerClock()
   CompositionLocalProvider(
     LocalKeiHomeDarkTheme provides dark,
+    LocalKeiHomePalettePreview provides palettePreview,
     LocalDensity provides appDensity,
     LocalSquircleEnabled provides squircleShapes,
     LocalKeiHomeScrollEndHaptic provides scrollEndHaptic,
