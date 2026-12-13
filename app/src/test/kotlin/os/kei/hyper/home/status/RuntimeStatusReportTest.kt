@@ -33,6 +33,18 @@ class RuntimeStatusReportTest {
     assertNull(RuntimeStatusReport.decode(report.encode().dropLast(1) + "2"))
     assertNull(RuntimeStatusReport.decode(report.encode().substringBeforeLast('|')))
   }
+  @Test fun carouselIdleReceiptIsIndependentAndStrict() {
+    val report = ready.copy(launcherCapabilities = LauncherRuntimeCapabilities.CAROUSEL_IDLE,
+      launcherAppearance = null, launcherCarouselIdleEnabled = false)
+    val restored = requireNotNull(RuntimeStatusReport.decode(report.encode()))
+    assertNull(restored.launcherDrawerIdleEnabled)
+    assertTrue(restored.acknowledgesCarouselIdle(false))
+    assertFalse(restored.acknowledgesCarouselIdle(true))
+    assertFalse(restored.acknowledgesDrawerBlur(false))
+    assertNull(restored.launcherAppearance)
+    assertNull(RuntimeStatusReport.decode(report.encode().dropLast(1) + "2"))
+    assertNull(RuntimeStatusReport.decode(report.encode().substringBeforeLast('|')))
+  }
 
   @Test fun transitionCapabilitiesRequireIndividualAcknowledgements() {
     val report = ready.copy(launcherCapabilities = LauncherRuntimeCapabilities.FOLDER_BLUR or
@@ -183,7 +195,7 @@ class RuntimeStatusReportTest {
   @Test fun capabilitiesAllowZeroAndRequireKnownBitsAndAResidentLauncherIdentity() {
     assertEquals(8192, LauncherRuntimeCapabilities.PERSISTENT_CHANNEL)
     assertEquals(16384, LauncherRuntimeCapabilities.RECENTS_WHITE_BACKING)
-    assertEquals(1048575, LauncherRuntimeCapabilities.KNOWN)
+    assertEquals(2097151, LauncherRuntimeCapabilities.KNOWN)
     for (bits in 0..LauncherRuntimeCapabilities.KNOWN) {
       val report = ready.copy(launcherCapabilities = bits)
       if ((bits and 65536 == 0 || bits and 4 != 0) && (bits and 64 == 0 || bits and 16 != 0) && (bits and 128 == 0 || bits and 40 == 40))

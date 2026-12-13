@@ -105,6 +105,7 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
   val folderBlurSupported = desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.FOLDER_BLUR)
   val drawerBlurSupported = desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.DRAWER_BLUR)
   val drawerIdleSupported = desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.DRAWER_IDLE)
+  val carouselIdleSupported = desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.CAROUSEL_IDLE)
   val launcherNeedsRestart = launcherNeedsRestartAfterUpdate(
     launcherStartTicks = report?.launcherStartTicks,
     ticksPerSecond = ticksPerSecond,
@@ -150,13 +151,20 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
     effectiveChoice.drawerIdle,
     refreshes[5],
   )
+  val carouselIdleStatus = rememberDesktopOperationStatus(
+    if (framework.readFailed) DesktopFeatureStatus.READ_FAILED
+    else desktopCarouselIdleStatus(state, runtime, inScope, now, version, scopeChecking, launcherNeedsRestart),
+    effectiveChoice.carouselIdle,
+    refreshes[5],
+  )
   val needsRestartPrompt =
     shareStatus == DesktopFeatureStatus.RESTART_REQUIRED ||
       releaseStatus == DesktopFeatureStatus.RESTART_REQUIRED ||
       bgPriorityStatus == DesktopFeatureStatus.RESTART_REQUIRED ||
       folderBlurStatus == DesktopFeatureStatus.RESTART_REQUIRED ||
       drawerBlurStatus == DesktopFeatureStatus.RESTART_REQUIRED ||
-      drawerIdleStatus == DesktopFeatureStatus.RESTART_REQUIRED
+      drawerIdleStatus == DesktopFeatureStatus.RESTART_REQUIRED ||
+      carouselIdleStatus == DesktopFeatureStatus.RESTART_REQUIRED
 
   var showDiagnostics by remember { mutableStateOf(false) }
   var diagnosticsTab by remember { mutableIntStateOf(0) }
@@ -172,6 +180,7 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
     folderBlurEnabled = effectiveChoice.folderBlur,
     drawerBlurEnabled = effectiveChoice.drawerBlur,
     drawerIdleEnabled = effectiveChoice.drawerIdle,
+    carouselIdleEnabled = effectiveChoice.carouselIdle,
     idleRateEnabled = appPreferences.dynamicIconIdleRate,
     shareStatus = shareStatus,
     releaseStatus = releaseStatus,
@@ -179,6 +188,7 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
     folderBlurStatus = folderBlurStatus,
     drawerBlurStatus = drawerBlurStatus,
     drawerIdleStatus = drawerIdleStatus,
+    carouselIdleStatus = carouselIdleStatus,
     needsRestart = needsRestartPrompt,
     onOpenDiagnostics = { openDiagnostics(0) },
     onRefresh = { model.refresh(5, DesktopSection.PERFORMANCE) },
@@ -201,12 +211,14 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
       folderBlurSupported = folderBlurSupported,
       drawerBlurSupported = drawerBlurSupported,
       drawerIdleSupported = drawerIdleSupported,
+      carouselIdleSupported = carouselIdleSupported,
       shareStatus = shareStatus,
       releaseStatus = releaseStatus,
       bgPriorityStatus = bgPriorityStatus,
       folderBlurStatus = folderBlurStatus,
       drawerBlurStatus = drawerBlurStatus,
       drawerIdleStatus = drawerIdleStatus,
+      carouselIdleStatus = carouselIdleStatus,
       onSave = model.launcherPerformance::save,
       onRetry = {
         state.pending?.let(model.launcherPerformance::save)
@@ -259,12 +271,14 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
     folderBlurStatus = folderBlurStatus,
     drawerBlurStatus = drawerBlurStatus,
     drawerIdleStatus = drawerIdleStatus,
+    carouselIdleStatus = carouselIdleStatus,
     shareEnabled = effectiveChoice.mamlZipShare,
     releaseEnabled = effectiveChoice.mamlZipRelease,
     bgPriorityEnabled = effectiveChoice.bgThreadPriority,
     folderBlurEnabled = effectiveChoice.folderBlur,
     drawerBlurEnabled = effectiveChoice.drawerBlur,
     drawerIdleEnabled = effectiveChoice.drawerIdle,
+    carouselIdleEnabled = effectiveChoice.carouselIdle,
     idleRateEnabled = appPreferences.dynamicIconIdleRate,
     needsRestart = needsRestartPrompt,
     onOpenLauncherSettings = { openLauncherAppInfo(context) },
@@ -336,6 +350,7 @@ private fun DesktopPerformanceStatusCard(
   folderBlurEnabled: Boolean,
   drawerBlurEnabled: Boolean,
   drawerIdleEnabled: Boolean,
+  carouselIdleEnabled: Boolean,
   idleRateEnabled: Boolean,
   shareStatus: DesktopFeatureStatus,
   releaseStatus: DesktopFeatureStatus,
@@ -343,11 +358,15 @@ private fun DesktopPerformanceStatusCard(
   folderBlurStatus: DesktopFeatureStatus,
   drawerBlurStatus: DesktopFeatureStatus,
   drawerIdleStatus: DesktopFeatureStatus,
+  carouselIdleStatus: DesktopFeatureStatus,
   needsRestart: Boolean,
   onOpenDiagnostics: () -> Unit,
   onRefresh: () -> Unit,
 ) {
-  val nativeStatuses = listOf(shareStatus, releaseStatus, bgPriorityStatus, folderBlurStatus, drawerBlurStatus, drawerIdleStatus)
+  val nativeStatuses = listOf(
+    shareStatus, releaseStatus, bgPriorityStatus, folderBlurStatus, drawerBlurStatus,
+    drawerIdleStatus, carouselIdleStatus,
+  )
   val hasError = nativeStatuses.any {
     it == DesktopFeatureStatus.ERROR ||
       it == DesktopFeatureStatus.READ_FAILED ||
@@ -359,22 +378,16 @@ private fun DesktopPerformanceStatusCard(
       it == DesktopFeatureStatus.SAVING ||
       it == DesktopFeatureStatus.PENDING
   }
-  val shareUsable = shareStatus != DesktopFeatureStatus.UNAVAILABLE && shareStatus != DesktopFeatureStatus.RESTART_REQUIRED
-  val releaseUsable = releaseStatus != DesktopFeatureStatus.UNAVAILABLE && releaseStatus != DesktopFeatureStatus.RESTART_REQUIRED
-  val bgPriorityUsable = bgPriorityStatus != DesktopFeatureStatus.UNAVAILABLE && bgPriorityStatus != DesktopFeatureStatus.RESTART_REQUIRED
-  val folderBlurUsable = folderBlurStatus != DesktopFeatureStatus.UNAVAILABLE && folderBlurStatus != DesktopFeatureStatus.RESTART_REQUIRED
-  val drawerBlurUsable = drawerBlurStatus != DesktopFeatureStatus.UNAVAILABLE && drawerBlurStatus != DesktopFeatureStatus.RESTART_REQUIRED
-  val drawerIdleUsable = drawerIdleStatus != DesktopFeatureStatus.UNAVAILABLE && drawerIdleStatus != DesktopFeatureStatus.RESTART_REQUIRED
-  val enabledCount = listOf(
-    shareEnabled && shareUsable,
-    releaseEnabled && releaseUsable,
-    bgPriorityEnabled && bgPriorityUsable,
-    folderBlurEnabled && folderBlurUsable,
-    drawerBlurEnabled && drawerBlurUsable,
-    drawerIdleEnabled && drawerIdleUsable,
-    idleRateEnabled,
-  ).count { it }
-  val totalAvailable = listOf(shareUsable, releaseUsable, bgPriorityUsable, folderBlurUsable, drawerBlurUsable, drawerIdleUsable, true).count { it }
+  val nativeEnabled = listOf(
+    shareEnabled, releaseEnabled, bgPriorityEnabled, folderBlurEnabled, drawerBlurEnabled,
+    drawerIdleEnabled, carouselIdleEnabled,
+  )
+  val usable = nativeStatuses.indices.filter { index ->
+    nativeStatuses[index] != DesktopFeatureStatus.UNAVAILABLE &&
+      nativeStatuses[index] != DesktopFeatureStatus.RESTART_REQUIRED
+  }
+  val enabledCount = usable.count { nativeEnabled[it] } + if (idleRateEnabled) 1 else 0
+  val totalAvailable = usable.size + 1
 
   val tone = when {
     hasError -> StatusTone.ERROR
@@ -468,6 +481,15 @@ private fun DesktopPerformanceStatusCard(
         Modifier.testTag("desktop.performance.drawer-idle.status"),
       )
       MetadataPill(
+        desktopStatusBadge(
+          stringResource(R.string.desktop_perf_pill_carousel_idle),
+          if (carouselIdleEnabled) onText else offText,
+          carouselIdleStatus,
+        ),
+        desktopPillColor(carouselIdleStatus),
+        Modifier.testTag("desktop.performance.carousel-idle.status"),
+      )
+      MetadataPill(
         stringResource(
           R.string.desktop_status_badge,
           stringResource(R.string.desktop_perf_pill_idle),
@@ -499,12 +521,14 @@ private fun LauncherMamlPerformanceCard(
   folderBlurSupported: Boolean?,
   drawerBlurSupported: Boolean?,
   drawerIdleSupported: Boolean?,
+  carouselIdleSupported: Boolean?,
   shareStatus: DesktopFeatureStatus,
   releaseStatus: DesktopFeatureStatus,
   bgPriorityStatus: DesktopFeatureStatus,
   folderBlurStatus: DesktopFeatureStatus,
   drawerBlurStatus: DesktopFeatureStatus,
   drawerIdleStatus: DesktopFeatureStatus,
+  carouselIdleStatus: DesktopFeatureStatus,
   onSave: (LauncherPerformanceChoice) -> Unit,
   onRetry: () -> Unit,
 ) {
@@ -554,6 +578,14 @@ private fun LauncherMamlPerformanceCard(
     unavailable = state.unavailable,
     hasSaved = state.saved != null,
     supported = drawerIdleSupported,
+    scopeChecking = scopeChecking,
+  )
+  val carouselIdleEnabled = desktopControlEnabled(
+    inScope = inScope,
+    saving = state.saving,
+    unavailable = state.unavailable,
+    hasSaved = state.saved != null,
+    supported = carouselIdleSupported,
     scopeChecking = scopeChecking,
   )
 
@@ -672,6 +704,25 @@ private fun LauncherMamlPerformanceCard(
         onCheckedChange = { checked -> onSave(effectiveChoice.copy(drawerIdle = checked)) },
       )
       DesktopSettingProgress(drawerIdleStatus, tag = "desktop.performance.drawer-idle.progress")
+      Os4InsetDivider(start = 17.dp)
+      Os4ExplainedSwitchPreference(
+        title = stringResource(R.string.desktop_perf_carousel_idle_title),
+        summary = when {
+          readFailed -> stringResource(R.string.theme_effects_read_failed)
+          scopeChecking -> stringResource(R.string.scope_loading)
+          !inScope -> stringResource(R.string.desktop_perf_maml_share_scope)
+          carouselIdleStatus == DesktopFeatureStatus.RESTART_REQUIRED ->
+            stringResource(R.string.desktop_perf_bg_prio_restart)
+          carouselIdleSupported == false -> stringResource(R.string.desktop_perf_carousel_idle_unavailable)
+          else -> stringResource(R.string.desktop_perf_carousel_idle_summary)
+        },
+        explanation = stringResource(R.string.desktop_perf_carousel_idle_help),
+        checked = effectiveChoice.carouselIdle,
+        enabled = carouselIdleEnabled,
+        tag = "desktop.performance.carousel-idle",
+        onCheckedChange = { checked -> onSave(effectiveChoice.copy(carouselIdle = checked)) },
+      )
+      DesktopSettingProgress(carouselIdleStatus, tag = "desktop.performance.carousel-idle.progress")
       Os4AnimatedVisibility(visible = state.failed && inScope, label = "launcher-perf-retry") {
         Column {
           Os4InsetDivider(start = 16.dp)
@@ -760,12 +811,14 @@ private fun DesktopPerformanceDiagnosticsSheet(
   folderBlurStatus: DesktopFeatureStatus,
   drawerBlurStatus: DesktopFeatureStatus,
   drawerIdleStatus: DesktopFeatureStatus,
+  carouselIdleStatus: DesktopFeatureStatus,
   shareEnabled: Boolean,
   releaseEnabled: Boolean,
   bgPriorityEnabled: Boolean,
   folderBlurEnabled: Boolean,
   drawerBlurEnabled: Boolean,
   drawerIdleEnabled: Boolean,
+  carouselIdleEnabled: Boolean,
   idleRateEnabled: Boolean,
   needsRestart: Boolean,
   onOpenLauncherSettings: () -> Unit,
@@ -853,6 +906,14 @@ private fun DesktopPerformanceDiagnosticsSheet(
               effect = R.string.desktop_perf_drawer_idle_help,
               pillText = nativeIssuePillText(drawerIdleStatus, drawerIdleEnabled),
               pillColor = nativeIssuePillColor(drawerIdleStatus, drawerIdleEnabled),
+            )
+            PerformanceIssueCard(
+              title = R.string.desktop_perf_pill_carousel_idle,
+              problem = R.string.desktop_perf_carousel_idle_summary,
+              toggle = R.string.desktop_perf_carousel_idle_title,
+              effect = R.string.desktop_perf_carousel_idle_help,
+              pillText = nativeIssuePillText(carouselIdleStatus, carouselIdleEnabled),
+              pillColor = nativeIssuePillColor(carouselIdleStatus, carouselIdleEnabled),
             )
             PerformanceIssueCard(
               title = R.string.desktop_perf_pill_folder_blur,
@@ -986,6 +1047,14 @@ private fun DesktopPerformanceDiagnosticsSheet(
                     text = stringResource(
                       R.string.desktop_perf_sheet_cap_drawer_idle,
                       hookCapabilityText(drawerIdleStatus),
+                    ),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                  )
+                  Text(
+                    text = stringResource(
+                      R.string.desktop_perf_sheet_cap_carousel_idle,
+                      hookCapabilityText(carouselIdleStatus),
                     ),
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceSecondary,

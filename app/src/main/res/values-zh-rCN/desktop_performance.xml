@@ -120,9 +120,15 @@
     <string name="desktop_perf_sheet_cap_drawer_blur">抽屉模糊 · %1$s</string>
     <string name="desktop_perf_blur_unavailable">当前系统桌面未找到兼容的模糊动画。</string>
     <string name="desktop_perf_pill_drawer_idle">抽屉图标</string>
+    <string name="desktop_perf_pill_carousel_idle">轮播卡片</string>
     <string name="desktop_perf_drawer_idle_title">按需唤醒抽屉图标</string>
+    <string name="desktop_perf_carousel_idle_title">暂停离屏轮播卡片</string>
     <string name="desktop_perf_drawer_idle_summary">首次加载抽屉时，等动态图标可见后再恢复刷新。</string>
+    <string name="desktop_perf_carousel_idle_summary">仅在桌面页面和轮播卡片都可见时，更新卡片动画。</string>
     <string name="desktop_perf_drawer_idle_help">减少抽屉关闭时的后台重绘。重启桌面后可验证首次加载。若图标显示异常，请关闭并重启桌面。</string>
+    <string name="desktop_perf_carousel_idle_help">减少小爱建议中隐藏卡片引起的重绘。重启桌面可验证首次加载效果。拖动组件后会暂时恢复系统行为，直到桌面重新创建卡片。</string>
     <string name="desktop_perf_drawer_idle_unavailable">当前桌面不支持按可见性唤醒抽屉图标。</string>
+    <string name="desktop_perf_carousel_idle_unavailable">当前桌面不支持按页面暂停轮播卡片。</string>
     <string name="desktop_perf_sheet_cap_drawer_idle">抽屉图标 · %1$s</string>
+    <string name="desktop_perf_sheet_cap_carousel_idle">轮播卡片 · %1$s</string>
 </resources>

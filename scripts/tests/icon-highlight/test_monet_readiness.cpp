@@ -104,6 +104,10 @@ bool BuildVerifiedDartImage(void*, VerifiedDartImage* out, bool compute_sha256) 
     out->valid = true;
     return true;
 }
+TransitionBlurSites ResolveTransitionBlur(const Arm64DartEntryIndex&) { return {}; }
+void InstallTransitionBlur(const IconHighlightImage&, TransitionBlurSites) {}
+CarouselIdleSites ResolveCarouselIdle(const Arm64DartEntryIndex&) { return {}; }
+void InstallCarouselIdle(const IconHighlightImage&, CarouselIdleSites) {}
 bool ResolveSmallFolderMaterial(const Arm64DartEntryIndex&, SmallFolderMaterial*) { return false; }
 bool InstallSmallFolderMaterial(const IconHighlightImage&, const SmallFolderMaterial&) { return false; }
 bool InstallIconHighlightForVerifiedImage(const VerifiedDartImage&) {

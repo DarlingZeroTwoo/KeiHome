@@ -131,6 +131,7 @@ internal class MonetColorSynchronizer(
   private val folderBlur = LauncherPerformanceToggleLease()
   private val drawerBlur = LauncherPerformanceToggleLease()
   private val drawerIdle = LauncherPerformanceToggleLease()
+  private val carouselIdle = LauncherPerformanceToggleLease()
   private val appearancePrimary = AppearancePrimaryResolver(iconTheme, hasAppearanceVariants)
   private val themeIdentityCache = ActiveThemeIdentityCache(iconTheme)
 
@@ -286,6 +287,19 @@ internal class MonetColorSynchronizer(
     }
     return drawerIdle.synchronize(enabled, user, SystemClock::elapsedRealtime, current) { attempted ->
       native.executeForProcess(context, LauncherBridgeCommand.SetDrawerIdle(enabled), attempted)
+    }
+  }
+  fun synchronizeCarouselIdle(baseContext: Context, preferences: SharedPreferences?, mayWrite: () -> Boolean): Boolean {
+    if (!mayWrite() || Thread.currentThread().isInterrupted) return false
+    val user = currentUserId() ?: return false
+    val context = contextForUser(baseContext, user) ?: return false
+    val enabled = os.kei.hyper.home.data.LauncherPerformancePreferences.readChoice(preferences).carouselIdle
+    val current = {
+      mayWrite() && !Thread.currentThread().isInterrupted && currentUserId() == user &&
+        os.kei.hyper.home.data.LauncherPerformancePreferences.readChoice(preferences).carouselIdle == enabled
+    }
+    return carouselIdle.synchronize(enabled, user, SystemClock::elapsedRealtime, current) { attempted ->
+      native.executeForProcess(context, LauncherBridgeCommand.SetCarouselIdle(enabled), attempted)
     }
   }
   private val materialIdentityGeneration = AtomicLong()
@@ -450,6 +464,8 @@ internal class MonetColorSynchronizer(
       greeting.capabilities and NativeMonetProtocol.DRAWER_BLUR_CAPABILITY != 0
     val drawerIdleAvailable = greeting != null &&
       greeting.capabilities and NativeMonetProtocol.DRAWER_IDLE_CAPABILITY != 0
+    val carouselIdleAvailable = greeting != null &&
+      greeting.capabilities and NativeMonetProtocol.CAROUSEL_IDLE_CAPABILITY != 0
     val perfCheckedAt = SystemClock.elapsedRealtime()
     val report = RuntimeStatusReport(
       requestId = request.id, userId = request.userId,
@@ -491,6 +507,9 @@ internal class MonetColorSynchronizer(
       ),
       launcherDrawerIdleEnabled = drawerIdle.acknowledgedEnabled(
         acknowledgementProcess.takeIf { drawerIdleAvailable }, request.userId, perfCheckedAt,
+      ),
+      launcherCarouselIdleEnabled = carouselIdle.acknowledgedEnabled(
+        acknowledgementProcess.takeIf { carouselIdleAvailable }, request.userId, perfCheckedAt,
       ),
       iconTheme = if (request.includeIconTheme && activeUser == request.userId) {
         fun describeForStatus(s: ThemeAppearanceVariants.ActiveAppearanceStatus?): SystemIconThemeReport {

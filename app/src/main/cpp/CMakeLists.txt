@@ -17,6 +17,9 @@ add_library(keihome_hyos_lsp SHARED
     small_folder_material_profile.cpp
     transition_blur_profile.cpp
     transition_blur_hooks.cpp
+    carousel_idle_profile.cpp
+    carousel_idle.cpp
+    carousel_idle.S
     transition_blur.S
     small_folder_material.cpp
     small_folder_material_bridge.S

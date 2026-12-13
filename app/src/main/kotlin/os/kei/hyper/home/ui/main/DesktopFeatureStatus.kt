@@ -273,6 +273,25 @@ internal fun desktopDrawerIdleStatus(
     report?.acknowledgesDrawerIdle(state.saved?.drawerIdle) == true)
 }
 
+internal fun desktopCarouselIdleStatus(
+  state: LauncherPerformanceUiState,
+  runtime: RuntimeStatusUiState,
+  inScope: Boolean,
+  now: Long,
+  moduleVersion: Long,
+  scopeChecking: Boolean = false,
+  launcherNeedsRestart: Boolean = false,
+): DesktopFeatureStatus {
+  desktopUnresolvedScopeStatus(scopeChecking, state.saving, state.failed, runtime)?.let { return it }
+  val report = desktopRuntimeReport(runtime, now, moduleVersion)
+  val supported = report?.supportsLauncherCapability(LauncherRuntimeCapabilities.CAROUSEL_IDLE)
+  if (inScope && supported == false && launcherNeedsRestart) return DesktopFeatureStatus.RESTART_REQUIRED
+  desktopPreferenceStatus(inScope, state.unavailable, state.saving, state.failed, state.saved != null, supported)
+    ?.let { return it }
+  return desktopReceiverStatus(runtime, report, supported,
+    report?.acknowledgesCarouselIdle(state.saved?.carouselIdle) == true)
+}
+
 internal fun desktopGlassStatus(
   state: LauncherGlassUiState,
   runtime: RuntimeStatusUiState,

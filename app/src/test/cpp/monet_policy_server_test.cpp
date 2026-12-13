@@ -1419,6 +1419,14 @@ int main() {
         MaintainPolicy(&transition, transition.drawer_idle_expires_at);
         assert(!kh_drawer_idle_enabled);
         kh_drawer_idle_installed = 0u;
+        assert(!ApplyRequest(&transition, Request(kNativeCarouselIdleCommand, 1u, 0u, {}), 10u));
+        kh_carousel_idle_installed = 1u;
+        assert(!ApplyRequest(&transition, Request(kNativeCarouselIdleCommand, 2u, 0u, {}), 10u));
+        assert(ApplyRequest(&transition, Request(kNativeCarouselIdleCommand, 1u, 0u, {}), 10u));
+        assert(kh_carousel_idle_enabled && !kh_drawer_idle_enabled);
+        MaintainPolicy(&transition, transition.carousel_idle_expires_at);
+        assert(!kh_carousel_idle_enabled);
+        kh_carousel_idle_installed = 0u;
         kh_folder_blur_installed = kh_drawer_blur_installed = 0u;
         PolicyState teardown{};
         assert(ApplyRequest(&teardown, Request(kNativeLauncherLabelsCommand, 2u, 0u, {}), 10u));

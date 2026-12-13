@@ -51,6 +51,7 @@ internal enum class BridgeChannel {
   FOLDER_BLUR,
   DRAWER_BLUR,
   DRAWER_IDLE,
+  CAROUSEL_IDLE,
 }
 
 /**
@@ -171,6 +172,13 @@ internal sealed class LauncherBridgeCommand(
   ) {
     override fun encodeWireRequest(): ByteArray =
       NativeMonetProtocol.drawerIdleRequest(enabled)
+  }
+  data class SetCarouselIdle(val enabled: Boolean) : LauncherBridgeCommand(
+    channel = BridgeChannel.CAROUSEL_IDLE,
+    readinessCapability = NativeMonetProtocol.CAROUSEL_IDLE_CAPABILITY,
+  ) {
+    override fun encodeWireRequest(): ByteArray =
+      NativeMonetProtocol.carouselIdleRequest(enabled)
   }
 }
 
@@ -649,6 +657,7 @@ internal object NativeMonetProtocol {
   const val FOLDER_BLUR_CAPABILITY = LauncherRuntimeCapabilities.FOLDER_BLUR
   const val DRAWER_BLUR_CAPABILITY = LauncherRuntimeCapabilities.DRAWER_BLUR
   const val DRAWER_IDLE_CAPABILITY = LauncherRuntimeCapabilities.DRAWER_IDLE
+  const val CAROUSEL_IDLE_CAPABILITY = LauncherRuntimeCapabilities.CAROUSEL_IDLE
   const val PERSISTENT_CHANNEL_CAPABILITY = LauncherRuntimeCapabilities.PERSISTENT_CHANNEL
   private const val ENABLED = 1
   private const val THEME_MATERIALS = 2
@@ -663,6 +672,7 @@ internal object NativeMonetProtocol {
   private const val FOLDER_BLUR = 15
   private const val DRAWER_BLUR = 16
   private const val DRAWER_IDLE = 17
+  private const val CAROUSEL_IDLE = 18
   private const val MAX_ENTRIES = 512
   private const val MAX_ENTRY_BYTES = 255
 
@@ -734,6 +744,8 @@ internal object NativeMonetProtocol {
     header(flags = DRAWER_BLUR, foreground = if (enabled) 1 else 0, background = 0, count = 0).array()
   fun drawerIdleRequest(enabled: Boolean): ByteArray =
     header(flags = DRAWER_IDLE, foreground = if (enabled) 1 else 0, background = 0, count = 0).array()
+  fun carouselIdleRequest(enabled: Boolean): ByteArray =
+    header(flags = CAROUSEL_IDLE, foreground = if (enabled) 1 else 0, background = 0, count = 0).array()
 
   fun validGlassPolicy(policy: Int): Boolean =
     policy in 0..10 && (policy and 3) <= 2 && (policy ushr 2) <= 2
@@ -798,7 +810,8 @@ internal object NativeMonetProtocol {
       readinessCapability != LAUNCHER_GLASS_CAPABILITY && readinessCapability != ICON_DIMMING_CAPABILITY &&
       readinessCapability != MAML_ZIP_SHARE_CAPABILITY && readinessCapability != MAML_ZIP_RELEASE_CAPABILITY &&
       readinessCapability != BG_THREAD_PRIORITY_CAPABILITY && readinessCapability != FOLDER_BLUR_CAPABILITY &&
-      readinessCapability != DRAWER_BLUR_CAPABILITY && readinessCapability != DRAWER_IDLE_CAPABILITY)
+      readinessCapability != DRAWER_BLUR_CAPABILITY &&
+      readinessCapability != DRAWER_IDLE_CAPABILITY && readinessCapability != CAROUSEL_IDLE_CAPABILITY)
       return reject("native readiness capability unsupported")
     var outgoing = request
     val requiredCapability = if (request == null) readinessCapability else {
@@ -852,6 +865,7 @@ internal object NativeMonetProtocol {
         FOLDER_BLUR -> FOLDER_BLUR_CAPABILITY
         DRAWER_BLUR -> DRAWER_BLUR_CAPABILITY
         DRAWER_IDLE -> DRAWER_IDLE_CAPABILITY
+        CAROUSEL_IDLE -> CAROUSEL_IDLE_CAPABILITY
         else -> return reject("native request opcode unsupported")
       }
     }
@@ -873,6 +887,7 @@ internal object NativeMonetProtocol {
       else if (requiredCapability == FOLDER_BLUR_CAPABILITY) "native folder blur capability unavailable"
       else if (requiredCapability == DRAWER_BLUR_CAPABILITY) "native drawer blur capability unavailable"
       else if (requiredCapability == DRAWER_IDLE_CAPABILITY) "native drawer idle capability unavailable"
+      else if (requiredCapability == CAROUSEL_IDLE_CAPABILITY) "native carousel idle capability unavailable"
       else "native theme materials capability unavailable")
     }
     val command = outgoing ?: return true
