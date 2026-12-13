@@ -158,10 +158,15 @@ Use `v1.22.0..HEAD` for the full 1.23.0 change history until release.
 This includes the device validation and contributor guidance, Gradle 9.9.4
 and build logic migrations committed before the version prefix changed.
 
-The three localized entries cover Home 1029 compatibility, appearance controls,
-folder and drawer blur, deferred drawer animation, optional carousel suspension,
-icon pack fixes, notification refresh and runtime status. The launcher restart
-loads the native library. Regenerating and applying an icon pack updates its
-resources independently. See [Pandora validation](launcher-1029-release.md)
-and the [idle measurements](launcher-idle-rendering.md). Keep the date and
-tag unset until the release tag exists.
+The three localized entries cover Home 1029 (plus 0339/0343) compatibility,
+appearance controls, grouped Home screen performance subpages, folder and
+drawer blur, deferred drawer animation, optional carousel suspension, idle
+redraw reductions, icon pack fixes, notification refresh, Bilibili transparent
+sheets, runtime status and API 102 maintenance hardening, and the MIUIX
+`301cdfcc` snapshot upgrade with live Monet theme previews. The launcher
+restart loads the native library. Regenerating and applying an icon pack
+updates its resources independently. See
+[Pandora validation](launcher-1029-release.md), the
+[idle measurements](launcher-idle-rendering.md), and the
+[301cdfcc migration record](miuix/snapshots/miuix-snapshot-301cdfcc.md). Keep
+the date and tag unset until the release tag exists.
