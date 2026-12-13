@@ -21,17 +21,40 @@ int main(int argc, char** argv) {
         f.seekg(0);
         assert(f.read(reinterpret_cast<char*>(bytes.data()), bytes.size()));
         const auto s = resolve(bytes);
-        if (std::string(argv[i]).find("/1029/") == std::string::npos) {
-            assert(!s);
+        const auto path = std::string(argv[i]);
+        const auto fallback = resolve(bytes, false);
+        assert(s.prepare == fallback.prepare && s.eager == fallback.eager &&
+               s.visible == fallback.visible && s.drag == fallback.drag && s.host == fallback.host);
+        if (path.find("/1029/") == std::string::npos) {
+            if (path.find("/7722/") != std::string::npos || path.find("/pad-5490/") != std::string::npos) {
+                assert(!s);
+                continue;
+            }
+            assert(s && s.host == CarouselIdleSites::Host::Single);
+            if (path.find("/0343/") != std::string::npos) {
+                assert(s.prepare == 0x15edd7c && s.eager == 0x15f396c);
+                assert(s.visible == 0x19c8c68 && s.drag == 0xe5a3b8);
+                // The old host reads only +7. A changed load, a mixed top
+                // field, or a different resume descriptor must fail closed.
+                for (size_t site : {size_t(0x10b10c8), size_t(0x10b10d0),
+                                    size_t(0xcd5a10), s.eager+5}) {
+                    bytes[site] ^= 4;
+                    assert(!resolve(bytes));
+                    bytes[site] ^= 4;
+                }
+                bytes[s.visible - 11] ^= 0x80;
+                bytes[s.visible - 10] ^= 1;
+                assert(!resolve(bytes));
+            }
             continue;
         }
         tested = true;
-        for (const auto& a : {s, resolve(bytes, false)}) {
-            assert(a.prepare == 0x16147e8 && a.eager == 0x161a41c);
-            assert(a.visible == 0x1a09444 && a.drag == 0xc78fe8);
-        }
+        assert(s.host == CarouselIdleSites::Host::CurrentOrFallback);
+        assert(s.prepare == 0x16147e8 && s.eager == 0x161a41c);
+        assert(s.visible == 0x1a09444 && s.drag == 0xc78fe8);
         for (size_t site : {s.prepare, s.eager, s.visible, s.drag, size_t(0x1614a64),
-                            size_t(0x1619a5c), size_t(0x10d6d4c), size_t(0x1a094d8)}) {
+                            size_t(0x1619a5c), size_t(0x10d6d4c), size_t(0x1a094d8),
+                            size_t(0xda7ac8)}) {
             bytes[site] ^= 1;
             assert(!resolve(bytes));
             bytes[site] ^= 1;

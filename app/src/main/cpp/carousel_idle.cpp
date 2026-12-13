@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 extern "C" {
+extern const uint8_t kh_card_single[];
 extern const uint8_t kh_card_start[], kh_card_prepare[], kh_card_prepared[], kh_card_eager[],
     kh_card_resume[], kh_card_skip[], kh_card_visible[], kh_card_return[], kh_card_page[],
     kh_card_drag[], kh_card_dragged[], kh_card_flag[], kh_card_cells[], kh_card_end[];
@@ -33,6 +34,8 @@ void InstallCarouselIdle(const IconHighlightImage& image, CarouselIdleSites s) {
     auto* code = static_cast<uint8_t*>(AllocateLauncherGlassCode(sites, 4, page));
     if (!code) return;
     memcpy(code, kh_card_start, offset(kh_card_end));
+    const uint32_t single = s.host == CarouselIdleSites::Host::Single;
+    memcpy(code+offset(kh_card_single), &single, sizeof(single));
     const auto put = [&](const uint8_t* label, uintptr_t value) {
         memcpy(code+offset(label), &value, sizeof(value));
     };

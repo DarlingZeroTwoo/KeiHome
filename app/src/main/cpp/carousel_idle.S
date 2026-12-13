@@ -3,6 +3,7 @@
 // an unboxed page number. A collision evicts the old result, never aliases it.
 .section .rodata.carousel_idle,"a",%progbits
 .balign 8
+.global kh_card_single
 .global kh_card_start, kh_card_prepare, kh_card_prepared, kh_card_eager
 .global kh_card_resume, kh_card_skip, kh_card_visible, kh_card_return
 .global kh_card_page, kh_card_drag, kh_card_dragged, kh_card_flag, kh_card_cells, kh_card_end
@@ -55,6 +56,10 @@ kh_card_prepare:
     add x14, x14, x28, lsl #32
     ldur w14, [x14, #0xb]
     add x14, x14, x28, lsl #32
+    // Select the host layout once for this image. Only x2 is scratch
+    // here; it is restored from x1 on every exit.
+    ldr w2, .Lsingle
+    cbnz w2, .LsingleHost
     ldur w14, [x14, #0x73]
     cmp w14, w22
     b.eq 1f
@@ -63,6 +68,13 @@ kh_card_prepare:
     ldur w14, [x2, #0xb]
     cmp w14, w22
     b.ne 2f
+    b .Lfallback
+.LsingleHost:
+    ldur w14, [x14, #0x57]
+    cmp w14, w22
+    b.eq 1f
+    add x2, x14, x28, lsl #32
+.Lfallback:
     ldur w14, [x2, #7]
     cmp w14, w22
     b.eq 1f
@@ -136,4 +148,6 @@ kh_card_flag:
 8:  .quad 0
 kh_card_cells:
 9:  .quad 0
+kh_card_single:
+.Lsingle: .word 0
 kh_card_end:
