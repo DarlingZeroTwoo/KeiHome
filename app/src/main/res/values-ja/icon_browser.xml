@@ -161,4 +161,17 @@
   <string name="browser_icon_stock">元の画像・標準</string>
   <string name="browser_icon_circle">元の画像・円形</string>
   <string name="browser_icon_compare_hint">比較用のプレビューです。右の2つはアプリの元画像から描画します。切り取られた部分は復元できません。</string>
+  <string name="adaptive_edit_open">元のアイコンの形とサイズを調整</string>
+  <string name="adaptive_edit_protected">カスタム設定、元画像の保持、動的アイコンがある場合は置き換えません。</string>
+  <string name="adaptive_edit_notice">左はライト、右はダークのプレビューです。保存すると、このアプリの全エントリに元の画像を使います。</string>
+  <string name="adaptive_edit_system">標準</string>
+  <string name="adaptive_edit_hyper">OS 4</string>
+  <string name="adaptive_edit_circle">円形</string>
+  <string name="adaptive_edit_scale">前景のサイズ · %1$d%%</string>
+  <string name="adaptive_edit_cancel">キャンセル</string>
+  <string name="adaptive_edit_save">保存</string>
+  <string name="adaptive_edit_remove">調整を削除</string>
+  <string name="adaptive_edit_pending">選択を更新しました。アイコンパックを再生成して適用してください。</string>
+  <string name="adaptive_edit_failed">調整できません。詳細を開き直し、画像を確認してください。</string>
+  <string name="adaptive_edit_publish">現在のパックを再生成してテーマに送る</string>
 </resources>

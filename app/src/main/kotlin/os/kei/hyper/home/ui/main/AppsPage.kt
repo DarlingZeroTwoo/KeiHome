@@ -277,7 +277,8 @@ private fun AppsInspectionHost(
         activePackTitle = source?.pack?.displayName,
         isPreservedPreference = preservedPreference,
         originals = model.previews,
-        savedCustomTitle = storeCustomSelections.firstOrNull { it.packageName == focused.app.packageName }?.sourceTitle,
+        savedChoice = storeCustomSelections.firstOrNull { it.packageName == focused.app.packageName },
+        model = model,
         onTogglePreserveOriginal = {
           val pkg = focused.app.packageName
           val current = model.preferences.state.value.preservedIconPackages

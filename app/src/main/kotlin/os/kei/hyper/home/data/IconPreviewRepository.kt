@@ -30,6 +30,8 @@ import os.kei.hyper.home.xposed.MonochromeMaskQuality
 import os.kei.hyper.home.xposed.StableIconResourceGraph
 import os.kei.hyper.home.iconpack.NativeAdaptiveIconMask
 import os.kei.hyper.home.iconpack.OriginalIconShape
+import os.kei.hyper.home.iconpack.AdaptiveEdit
+import os.kei.hyper.home.iconpack.render
 import os.kei.hyper.home.iconpack.IconMaskPolicy
 
 /** Shared snapshots: callers must not mutate or recycle them; eviction and clear only drop references. */
@@ -176,6 +178,27 @@ internal class IconPreviewRepository(
       targets.any { it.matches(key.packageName, key.userSerial) }
     }.forEach(peekIndex::remove)
   }
+
+  suspend fun edited(app: InstalledIconCapability, edit: AdaptiveEdit): AppIconPreviews? =
+    withContext(renderer) {
+      previewOrNull {
+        val target = resolve(app, 288) ?: return@previewOrNull null
+        if (target.key.iconId == 0 || target.key.component.packageName != app.packageName) return@previewOrNull null
+        fun sample(night: Int): Bitmap? {
+          val config = Configuration(target.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+          }
+          val resources = application.packageManager.getResourcesForApplication(target.applicationInfo, config)
+          val icon = resources.getDrawableForDensity(target.key.iconId, resources.displayMetrics.densityDpi, null)
+            ?.mutate() ?: return null
+          icon.setLayoutDirection(config.layoutDirection)
+          return edit.render(icon, 288)
+        }
+        val light = sample(Configuration.UI_MODE_NIGHT_NO) ?: return@previewOrNull null
+        val dark = sample(Configuration.UI_MODE_NIGHT_YES) ?: return@previewOrNull null
+        AppIconPreviews(light, dark)
+      }
+    }
 
   private fun resolve(app: InstalledIconCapability, sizePx: Int): Target? {
     // InstalledIconCapability.userId is a persistent SERIAL, not UserHandle.identifier.

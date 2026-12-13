@@ -161,4 +161,17 @@
   <string name="browser_icon_stock">原图 · 默认</string>
   <string name="browser_icon_circle">原图 · 圆形</string>
   <string name="browser_icon_compare_hint">仅供对照。后两项分别从应用原图绘制，蒙版无法恢复已被裁掉的内容。</string>
+  <string name="adaptive_edit_open">调整原图形状与大小</string>
+  <string name="adaptive_edit_protected">已有自定义、保留原图或动态图标时，不直接替换。</string>
+  <string name="adaptive_edit_notice">预览从左到右为浅色和深色。保存后将以应用原图替换该包的图标，所有入口共用。</string>
+  <string name="adaptive_edit_system">默认</string>
+  <string name="adaptive_edit_hyper">OS 4</string>
+  <string name="adaptive_edit_circle">圆形</string>
+  <string name="adaptive_edit_scale">前景大小 · %1$d%%</string>
+  <string name="adaptive_edit_cancel">取消</string>
+  <string name="adaptive_edit_save">保存</string>
+  <string name="adaptive_edit_remove">移除此调整</string>
+  <string name="adaptive_edit_pending">已更新选择。请重新生成并应用图标包。</string>
+  <string name="adaptive_edit_failed">无法完成调整，请重新打开详情并检查图标资源。</string>
+  <string name="adaptive_edit_publish">重新生成当前图标包并发送到主题壁纸</string>
 </resources>

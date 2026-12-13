@@ -161,4 +161,17 @@
   <string name="browser_icon_stock">APK · Default</string>
   <string name="browser_icon_circle">APK · Circle</string>
   <string name="browser_icon_compare_hint">Preview only. Both APK samples use the app artwork. A mask cannot restore pixels already cropped.</string>
+  <string name="adaptive_edit_open">Adjust original icon</string>
+  <string name="adaptive_edit_protected">Custom, preserved and animated icons are protected from replacement.</string>
+  <string name="adaptive_edit_notice">Light and dark previews. Saving replaces this app’s icons with its original artwork for all launcher entries.</string>
+  <string name="adaptive_edit_system">Default</string>
+  <string name="adaptive_edit_hyper">OS 4</string>
+  <string name="adaptive_edit_circle">Circle</string>
+  <string name="adaptive_edit_scale">Foreground size · %1$d%%</string>
+  <string name="adaptive_edit_cancel">Cancel</string>
+  <string name="adaptive_edit_save">Save</string>
+  <string name="adaptive_edit_remove">Remove adjustment</string>
+  <string name="adaptive_edit_pending">Choice updated. Regenerate and apply your icon pack.</string>
+  <string name="adaptive_edit_failed">Unable to adjust this icon. Reopen details and check its resources.</string>
+  <string name="adaptive_edit_publish">Regenerate current pack in Themes</string>
 </resources>

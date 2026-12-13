@@ -72,7 +72,8 @@ internal fun AppIconDetailSheet(
   provenance: AppIconProvenance,
   activePackTitle: String?,
   isPreservedPreference: Boolean,
-  savedCustomTitle: String?,
+  savedChoice: os.kei.hyper.home.iconpack.CustomIconSelection?,
+  model: HomeViewModel,
   originals: os.kei.hyper.home.data.IconPreviewRepository,
   onTogglePreserveOriginal: () -> Unit,
 ) {
@@ -208,11 +209,18 @@ internal fun AppIconDetailSheet(
       }
       AppIconDetailSourceCard(row, source, provenance, activePackTitle, darkTheme)
       if (row.installed && row.app.hasLauncher && row.app.userId >= 0) {
-        SingleIconActions(row, provenance, savedCustomTitle, isPreservedPreference)
+        SingleIconActions(row, provenance, savedChoice?.sourceTitle, isPreservedPreference)
       }
       AppIconDetailRulesCard(provenance, darkTheme)
       if (row.installed) {
-        AppIconDetailApkDiagnosticsCard({ IconShapeInspection(row, originals, previews, mode) }, row, darkTheme)
+        AppIconDetailApkDiagnosticsCard(
+          comparison = {
+            IconShapeInspection(row, originals, previews, mode)
+            AdaptiveIconEditor(model, row, savedChoice, isPreservedPreference)
+          },
+          row = row,
+          darkTheme = darkTheme,
+        )
       }
     }
   }

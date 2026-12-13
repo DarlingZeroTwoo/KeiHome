@@ -86,6 +86,23 @@ internal object CustomIconStore {
     entry: IconPackEntry, resources: Map<String, ByteArray>, check: () -> Unit = {}): CustomIconSelection =
     write(context, packageName, appLabel, pack.id, pack.displayName, entry.key, resources, check)
 
+  /** Editing a stale sheet must never replace a newer selection, including a pack selection. */
+  fun editAdaptive(
+    context: Context, packageName: String, label: String, title: String,
+    expected: CustomIconSelection?, edit: AdaptiveEdit?, resources: Map<String, ByteArray>?,
+  ) = synchronized(lock) {
+    val existing = selections(context).singleOrNull { it.packageName == packageName }
+    check(existing == expected && (existing == null || AdaptiveEdit.from(existing) != null))
+    if (edit == null) {
+      check(existing != null)
+      remove(context, packageName)
+    } else {
+      check(packageName !in PreservedIcons.snapshot(context))
+      write(context, packageName, label, AdaptiveEdit.SOURCE, title, edit.key, requireNotNull(resources)) {}
+    }
+    Unit
+  }
+
   /** Compare under the publication lock so migration never overwrites a concurrent user edit. */
   fun refresh(context: Context, expected: CustomIconSelection, resources: Map<String, ByteArray>,
     check: () -> Unit = {}): Boolean = synchronized(lock) {

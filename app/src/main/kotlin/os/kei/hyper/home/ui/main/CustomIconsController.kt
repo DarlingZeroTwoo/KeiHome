@@ -180,6 +180,35 @@ internal class CustomIconsController(
     }
   }
 
+  suspend fun editAdaptive(
+    target: os.kei.hyper.home.data.InstalledIconCapability,
+    expected: CustomIconSelection?, title: String, edit: os.kei.hyper.home.iconpack.AdaptiveEdit?,
+    preview: os.kei.hyper.home.data.AppIconPreviews?,
+  ): Boolean {
+    if (!target.personalProfile || !target.hasLauncher || !state.value.ready || !mutationLock.tryLock()) return false
+    mutableState.update { it.copy(busy = true, failed = false) }
+    return try {
+      val resources = withContext(Dispatchers.Default) {
+        edit?.let { os.kei.hyper.home.iconpack.adaptiveEditResources(
+          requireNotNull(preview?.light), requireNotNull(preview?.dark)) }
+      }
+      currentCoroutineContext().ensureActive()
+      withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+        CustomIconStore.editAdaptive(app, target.packageName, target.label, title, expected, edit, resources)
+      }
+      true
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      android.util.Log.w("KeiHomeCustomIcons", "Adaptive edit failed", e)
+      false
+    } finally {
+      mutableState.update { it.copy(busy = false) }
+      mutationLock.unlock()
+      wakeUp.trySend(Unit)
+    }
+  }
+
   fun remove(packageName: String, preserveOriginal: Boolean = false) {
     if (!state.value.ready || !mutationLock.tryLock()) return
     mutableState.update { it.copy(busy = true, failed = false) }
