@@ -409,7 +409,7 @@ internal class IconPackArchive(private val limits: IconPackLimits = IconPackLimi
       val revision = if (paths.any(NativeIconShapeConfig::isLegacyStyleAsset) &&
         !NativeIconShapeConfig.source(zip).legacy) "mixed-layer-mask-1" else null
       return IconPackArchiveIndex(IconPackFormat.MIUI_ICONS, entries, description = description,
-        notices = notices, nativeRenderRevision = if (quietPlate) listOfNotNull(revision, "quiet-plate-1").joinToString(":")
+        notices = notices, nativeRenderRevision = if (quietPlate) listOfNotNull(revision, "quiet-plate-2").joinToString(":")
         else revision)
     }
   }

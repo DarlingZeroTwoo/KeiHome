@@ -88,5 +88,7 @@ internal object PublishedQuietLayers {
     return image.takeIf { simple && images == 1 }
   }
 
-  private fun plate(size: Int, file: String) = """<Icon version="1" width="$size" height="$size" frameRate="0"><Image src="$file" x="0" y="0" w="$size" h="$size"/></Icon>""".toByteArray()
+  // Home subscribes a zero-rate Icon to minute changes unless explicitly disabled.
+  // Only this generated single PNG is constant. Leave every foreground untouched.
+  private fun plate(size: Int, file: String) = """<Icon version="1" width="$size" height="$size" frameRate="0" useVariableUpdater="none"><Image src="$file" x="0" y="0" w="$size" h="$size"/></Icon>""".toByteArray()
 }

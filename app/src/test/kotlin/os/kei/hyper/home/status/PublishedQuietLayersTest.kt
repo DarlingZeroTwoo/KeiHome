@@ -1,7 +1,9 @@
 package os.kei.hyper.home.status
 
 import java.io.File
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -29,6 +31,34 @@ class PublishedQuietLayersTest {
     assertNull(promote(variables + ("layer0" to "background")))
   }
 
+  @Test fun onlyGeneratedPlateOptsOutOfMinuteUpdates() {
+    val archive = temp.newFile("layers.zip")
+    val base = "layer_animating_icons/example/"
+    val png = java.util.Base64.getDecoder().decode(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+    ZipOutputStream(archive.outputStream()).use { zip ->
+      fun entry(name: String, data: ByteArray) {
+        zip.putNextEntry(ZipEntry(base + name))
+        zip.write(data)
+        zip.closeEntry()
+      }
+      entry("config.xml", """<Config><Variables><Variable name="layer0" value="0"/>
+        <Variable name="layer1" value="1"/><Variable name="layer_only_quiet0" value="true"/>
+        </Variables></Config>""".toByteArray())
+      entry("0/quiet/quietImage.png", png)
+      entry("1/fancy/manifest.xml", """<Icon frameRate="0" useVariableUpdater="DateTime.Minute"/>""".toByteArray())
+    }
+    ZipFile(archive).use { zip ->
+      SpoolIconEntries.open(temp.root).use { spool ->
+        val overlay = HandoffArchiveOverlay(zip, spool)
+        PublishedQuietLayers.prepare(overlay) {}
+        assertEquals(setOf(base + "config.xml", base + "0/fancy/manifest.xml"), overlay.inMemory.keys)
+        val plate = overlay.inMemory.getValue(base + "0/fancy/manifest.xml").decodeToString()
+        assertTrue(plate.contains("""useVariableUpdater="none""""))
+      }
+    }
+  }
+
   @Test fun publishedHyperKeepsQuietPngAndAnimatedForeground() {
     val path = System.getenv("KEIHOME_TEST_QUIET_HYPER")
     assumeTrue("Original pandora Hyper dark variant", !path.isNullOrBlank())
@@ -53,6 +83,7 @@ class PublishedQuietLayersTest {
               out.entries().asSequence().map { it.name }.toSet()))
           assertTrue(name, "0" in config.fancyOnly)
           val xml = out.data(root + "0/fancy/manifest.xml").decodeToString()
+          assertTrue(name, xml.contains("""frameRate="0" useVariableUpdater="none""""))
           val image = xml.substringAfter("src=\"").substringBefore('"')
           assertArrayEquals(zip.data(root + "0/quiet/quietImage.png"), out.data(root + "0/fancy/" + image))
         }
