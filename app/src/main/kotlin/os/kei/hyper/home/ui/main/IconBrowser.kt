@@ -41,6 +41,7 @@ internal data class IconBrowserSource(val revision: String, val pack: IconPackDe
   val customAppliedNames: Set<String> = emptySet(),
   val mappingProvenancePresent: Boolean = false,
   val hasShapeMaskConfig: Boolean = true,
+  val shapedNames: Set<String> = emptySet(),
   val customDigests: Map<String, String> = emptyMap())
 internal data class IconBrowserRow(val app: InstalledIconCapability, val entry: IconPackEntry?,
   val installed: Boolean = true, val dynamic: Boolean = false,
@@ -253,6 +254,7 @@ internal suspend fun readBrowserSource(context: Context, report: SystemIconTheme
         extraProvenancePresent = mappingProvenance != null,
         dynamicPortedNames = mappingProvenance?.dynamicPorted.orEmpty(),
         customAppliedNames = mappingProvenance?.customApplied.orEmpty(),
+        shapedNames = mappingProvenance?.shapedNames.orEmpty(),
         customDigests = mappingProvenance?.customDigests.orEmpty(),
         mappingProvenancePresent = mappingProvenance != null,
         hasShapeMaskConfig = hasShapeMaskConfig,

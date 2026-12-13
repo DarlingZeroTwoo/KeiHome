@@ -112,7 +112,8 @@ internal class CurrentIconPreviewRepository(
           var compactFancyPair = false
           val mask = archivePool.acquire(file).use { lease ->
             val archive = lease.archive
-            val applied = publishedMask(archive, file, source.revision, epoch)
+            val applied = if (name in source.shapedNames) null
+            else publishedMask(archive, file, source.revision, epoch)
             fun png(path: String, colored: Boolean = false): Bitmap? {
               caller.ensureActive()
               val itemSize = archive.entrySize(path)

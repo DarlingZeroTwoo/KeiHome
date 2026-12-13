@@ -143,6 +143,7 @@ internal fun resolveAppIconProvenance(
     else -> IconOriginKind.APK_ORIGINAL
   }
 
+  val shaped = matchedName != null && matchedName in source?.shapedNames.orEmpty()
   val rules = buildList {
     when (origin) {
       IconOriginKind.PRESERVED_ORIGINAL -> add(KeiHomeTriggeredRule.PRESERVED_ORIGINAL)
@@ -176,7 +177,7 @@ internal fun resolveAppIconProvenance(
     if (actuallyInset) {
       add(KeiHomeTriggeredRule.MONET_FULL_BLEED_INSET)
     }
-    if (!preserved && generation?.completeSystemIconConfig == true &&
+    if (!shaped && !preserved && generation?.completeSystemIconConfig == true &&
       generation.iconMaskIdentity != "original" && source?.hasShapeMaskConfig != false) {
       add(KeiHomeTriggeredRule.ICON_SHAPE_MASK)
     }
@@ -194,7 +195,7 @@ internal fun resolveAppIconProvenance(
     }
   }
 
-  val maskIdentity = if (!preserved && generation?.completeSystemIconConfig == true &&
+  val maskIdentity = if (!shaped && !preserved && generation?.completeSystemIconConfig == true &&
     generation.iconMaskIdentity != "original" && source?.hasShapeMaskConfig != false) {
     generation.iconMaskIdentity
   } else null

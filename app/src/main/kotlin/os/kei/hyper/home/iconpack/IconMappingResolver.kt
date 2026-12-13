@@ -255,6 +255,7 @@ internal object MappingProvenance {
     val dynamicPorted: Set<String> = emptySet(),
     val customApplied: Set<String> = emptySet(),
     val customDigests: Map<String, String> = emptyMap(),
+    val shapedNames: Set<String> = emptySet(),
   ) {
     val isEmpty: Boolean
       get() = shieldedOriginal.isEmpty() && shieldedAuthored.isEmpty() &&
@@ -300,6 +301,8 @@ internal object MappingProvenance {
       .forEach { add("extra-applied\t$it") }
     snapshot.dynamicPorted.asSequence().filter(NativeArchivePaths::isValidOwner).sorted().distinct()
       .forEach { add("dynamic-port\t$it") }
+    snapshot.shapedNames.sorted().filter { it in snapshot.customApplied && NativeArchivePaths.isValidOwner(it) }
+      .forEach { add("adaptive-edit\t$it") }
     snapshot.customDigests.toSortedMap().forEach { (pkg, digest) ->
       if (pkg in snapshot.customApplied && NativeArchivePaths.isValidOwner(pkg) && digestPattern.matches(digest)) {
         add("custom-digest\t$pkg\t$digest")
@@ -322,6 +325,7 @@ internal object MappingProvenance {
     val dynamicPorted = linkedSetOf<String>()
     val customApplied = linkedSetOf<String>()
     val digests = mutableMapOf<String, String>()
+    val shaped = linkedSetOf<String>()
     for (line in lines.drop(1)) {
       val parts = line.split('\t')
       when {
@@ -335,6 +339,8 @@ internal object MappingProvenance {
           extraApplied += parts[1]
         parts.size == 2 && parts[0] == "dynamic-port" && NativeArchivePaths.isValidOwner(parts[1]) ->
           dynamicPorted += parts[1]
+        parts.size == 2 && parts[0] == "adaptive-edit" && NativeArchivePaths.isValidOwner(parts[1]) ->
+          shaped += parts[1]
         parts.size == 3 && parts[0] == "custom-digest" && NativeArchivePaths.isValidOwner(parts[1]) ->
           digests[parts[1]] = if (parts[1] in digests) "" else parts[2]
         parts.size == 2 && parts[0] == "custom-applied" && NativeArchivePaths.isValidOwner(parts[1]) ->
@@ -342,6 +348,7 @@ internal object MappingProvenance {
       }
     }
     return Snapshot(shieldedOriginal, shieldedAuthored, mappedRules, extraApplied, dynamicPorted, customApplied,
-      digests.filter { (pkg, digest) -> pkg in customApplied && digestPattern.matches(digest) })
+      digests.filter { (pkg, digest) -> pkg in customApplied && digestPattern.matches(digest) },
+      shaped.intersect(customApplied))
   }
 }
