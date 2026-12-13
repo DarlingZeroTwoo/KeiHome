@@ -12,6 +12,20 @@ sys.path.insert(0, str(Path(__file__).parent / "icon-highlight"))
 from elf_fixture import Image
 
 ROLES = {
+    "IconPackageRefresher.refreshPackageIcons": [
+        "IconPackageRefresher._clearPackageIconCacheV1", "IconCacheV2.evict",
+        "IconCacheV2.evictDesktopMonochrome", "ShortcutInfoModel.setDrawableHandle",
+        "ListNotifierMixin._notifyIdUpdate"],
+    "HotseatThemeBackground.update": [
+        "HotseatThemeBackgroundData.parse", "RxObjectMixin.value=", "HotseatThemeBackground._disposeAfterFrame"],
+    "HotseatThemeBackgroundData.parse": [
+        "decodeNinePatchChunk", "HotseatThemeBackgroundData._sliceFromChunk"],
+    "HotseatThemeBackground._disposeAfterFrame": ["SchedulerBinding.endOfFrame", "Future.then"],
+    "IconTitleColorController._reload": ["ThemeResourcesSystem.getColor", "ValueNotifier.value="],
+    "FolderIconWidget._folderTitleTextStyle": ["GridConfig.getTitleTextSize"],
+    "_RemoteComposeViewState._maybeStartTicker": [
+        "RemoteComposeDocument.animates", "RemoteComposeDocument.hasParticleSystem",
+        "_RemoteComposeViewState._hasMarquee", "Ticker.start", "_WidgetTicker.dispose"],
     "FolderClingGetxController.titleExitEditingMode": [
         "FolderInfoModel.markTitleEditedByUser", "FolderClingGetxController.setTitle"],
     "FolderClingGetxController.setTitle": ["FolderInfoModel.setTitle"],
@@ -41,7 +55,10 @@ ROLES = {
                                        "MamlRefreshScheduler.cancel"],
     "_RemoteComposeViewState._ensureTicking": ["_Timer.cancel", "TickerProviderStateMixin.createTicker", "Ticker.start"],
     "_RemoteComposeViewState._onTick": ["RemoteComposeSystemVariables.setAnimationClock",
-                                       "_RemoteComposeViewState._refreshSystemTime"],
+                                       "_RemoteComposeViewState._refreshSystemTime",
+                                       "RemoteComposeTouchExpression.apply",
+                                       "_RemoteComposeViewState._advanceParticles",
+                                       "RemoteComposeFrameDriver.clampNextFrame", "Ticker.stop"],
     "_RemoteComposeViewState.dispose": ["_WidgetTicker.dispose", "RemoteComposeBitmapCache.dispose",
                                        "RemoteComposeState.disposePersistentOffscreen"],
 }
@@ -104,7 +121,13 @@ if __name__ == "__main__":
     image = Image(args.library)
     report = inspect(image)
     if args.negative:
-        for owner, offset in (("FolderInfoModel.markTitleEditedByUser", 20),
+        for owner, offset in (("IconPackageRefresher.refreshPackageIcons", None),
+                              ("HotseatThemeBackgroundData.parse", None),
+                              ("HotseatThemeBackground._disposeAfterFrame", None),
+                              ("IconTitleColorController._reload", None),
+                              ("FolderIconWidget._folderTitleTextStyle", None),
+                              ("_RemoteComposeViewState._maybeStartTicker", None),
+                              ("FolderInfoModel.markTitleEditedByUser", 20),
                               ("FolderHelper._applyDefaultFolderTitle", 28),
                               ("RecentsStatusBarController._cancelReleaseFallback", None),
                               ("MamlWidgetGetxController.onClose", None),
