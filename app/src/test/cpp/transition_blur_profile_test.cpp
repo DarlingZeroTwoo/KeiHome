@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+#include "transition_blur.h"
+#include <cassert>
+#include <cstdio>
+#include <vector>
+
+static TransitionBlurSites resolve(const std::vector<uint8_t>& bytes, bool indexed) {
+    IconHighlightRange range{0, bytes.size(), true};
+    IconHighlightImage im{bytes.data(), bytes.size(), &range, 1};
+    return ResolveTransitionBlur(Arm64DartEntryIndex(im, indexed ? Arm64DartEntryIndex::kMaxEntries : 0));
+}
+
+int main(int argc, char** argv) {
+    assert(argc > 1);
+    for (int i = 1; i < argc; ++i) {
+        FILE* file = fopen(argv[i], "rb");
+        assert(file);
+        fseek(file, 0, SEEK_END);
+        std::vector<uint8_t> b(ftell(file));
+        rewind(file);
+        assert(fread(b.data(), 1, b.size(), file) == b.size());
+        fclose(file);
+        const auto s = resolve(b, true);
+        const auto fallback = resolve(b, false);
+        assert(s.folder == fallback.folder && s.drawer == fallback.drawer);
+        printf("%s folder=%zx drawer=%zx\n", argv[i], s.folder, s.drawer);
+        if (strstr(argv[i], "/1029/") || strstr(argv[i], "/0343/")) {
+            assert(s.folder && s.drawer);
+            b[s.folder] ^= 1;
+            const auto folderBad = resolve(b, true);
+            assert(!folderBad.folder && folderBad.drawer == s.drawer);
+            b[s.folder] ^= 1;
+            b[s.drawer + 7] ^= 0x80;
+            const auto drawerBad = resolve(b, true);
+            assert(!drawerBad.drawer && drawerBad.folder == s.folder);
+            b[s.drawer + 7] ^= 0x80;
+            const auto copy = b;
+            b.insert(b.end(), copy.begin(), copy.end());
+            const auto duplicate = resolve(b, true);
+            assert(!duplicate.folder && !duplicate.drawer);
+        }
+    }
+}

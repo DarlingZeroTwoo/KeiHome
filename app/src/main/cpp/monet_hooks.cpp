@@ -7,6 +7,7 @@
 #include "selection_profile.h"
 #include "icon_highlight_hooks.h"
 #include "small_folder_material.h"
+#include "transition_blur.h"
 #include "icon_dimming_hooks.h"
 #include "recents_white_backing_hooks.h"
 #include "recents_white_backing_profile.h"
@@ -117,12 +118,14 @@ bool InstallMonetHooksAtLibraryLoad(void* handle) {
     RecentsWhiteBackingProfile recents_wb{};
     bool recents_wb_ready = false;
     SmallFolderMaterial folder{};
+    TransitionBlurSites blur{};
     const bool first_discovery =
             verified.valid && g_shared_discovery_attempted.exchange(1, std::memory_order_acq_rel) == 0;
     if (first_discovery) {
         const auto image = verified.HighlightView();
         const Arm64DartEntryIndex index(image);
         ResolveSmallFolderMaterial(index, &folder);
+        blur = ResolveTransitionBlur(index);
         LauncherLabelProfile state{};
         DockGlassRefreshProfile refresh{};
         const char* why = nullptr;
@@ -151,6 +154,7 @@ bool InstallMonetHooksAtLibraryLoad(void* handle) {
         labels = InstallLauncherLabelsForVerifiedImage(verified);
     }
     const bool highlight = InstallIconHighlightForVerifiedImage(verified);
+    if (first_discovery) InstallTransitionBlur(verified.HighlightView(), blur);
     if (highlight && folder.build) {
         const bool installed = InstallSmallFolderMaterial(verified.HighlightView(), folder);
         __android_log_print(installed ? ANDROID_LOG_INFO : ANDROID_LOG_WARN, "KeiHomeMaterial",

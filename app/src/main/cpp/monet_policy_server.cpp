@@ -68,7 +68,11 @@ uint32_t kh_maml_zip_share_enabled = 0u;
 uint32_t kh_maml_zip_release_installed = 0u;
 uint32_t kh_maml_zip_release_enabled = 0u;
 uint32_t kh_bg_thread_priority_installed = 0u;
+uint32_t kh_folder_blur_installed = 0u;
+uint32_t kh_drawer_blur_installed = 0u;
 uint32_t kh_bg_thread_priority_enabled = 0u;
+uint32_t kh_folder_blur_enabled = 0u;
+uint32_t kh_drawer_blur_enabled = 0u;
 uint32_t kh_recents_white_backing_installed = 0u;
 }
 
@@ -116,6 +120,8 @@ struct PolicyState {
     uint64_t maml_zip_share_expires_at;
     uint64_t maml_zip_release_expires_at;
     uint64_t bg_thread_priority_expires_at;
+    uint64_t folder_blur_expires_at;
+    uint64_t drawer_blur_expires_at;
 };
 
 struct RequestHeader {
@@ -163,6 +169,12 @@ uint32_t InstalledCapabilities() {
     const uint32_t bg_thread_priority =
         __atomic_load_n(&kh_bg_thread_priority_installed, __ATOMIC_ACQUIRE) == 1u
             ? kNativeBgThreadPriorityCapability : 0u;
+    const uint32_t folder_blur =
+        __atomic_load_n(&kh_folder_blur_installed, __ATOMIC_ACQUIRE) == 1u
+            ? kNativeFolderBlurCapability : 0u;
+    const uint32_t drawer_blur =
+        __atomic_load_n(&kh_drawer_blur_installed, __ATOMIC_ACQUIRE) == 1u
+            ? kNativeDrawerBlurCapability : 0u;
     const uint32_t recents_white_backing =
         __atomic_load_n(&kh_recents_white_backing_installed, __ATOMIC_ACQUIRE) == 1u
             ? kNativeRecentsWhiteBackingCapability : 0u;
@@ -171,7 +183,7 @@ uint32_t InstalledCapabilities() {
     const uint32_t appearance = labels && __atomic_load_n(&kh_appearance_installed, __ATOMIC_ACQUIRE)
             ? kAppearanceCapability : 0u;
     return appearance | label_badge_dimming | monet | materials | labels | dock | glass | wallpaper_reconnect |
-            icon_dimming | maml_zip_share | maml_zip_release | bg_thread_priority |
+            icon_dimming | maml_zip_share | maml_zip_release | bg_thread_priority | folder_blur | drawer_blur |
             recents_white_backing;
 }
 
@@ -441,6 +453,14 @@ void DisableMamlZipRelease() {
     __atomic_store_n(&kh_maml_zip_release_enabled, uint32_t{0}, __ATOMIC_RELEASE);
 }
 
+void DisableFolderBlur() {
+    __atomic_store_n(&kh_folder_blur_enabled, uint32_t{0}, __ATOMIC_RELEASE);
+}
+
+void DisableDrawerBlur() {
+    __atomic_store_n(&kh_drawer_blur_enabled, uint32_t{0}, __ATOMIC_RELEASE);
+}
+
 void DisableBgThreadPriority() {
 #if defined(__ANDROID__)
     SetBgThreadPriorityEnabled(false);
@@ -464,6 +484,8 @@ constexpr PolicyFeatureSlot kPolicyFeatureSlots[] = {
     {&PolicyState::maml_zip_share_expires_at, &kh_maml_zip_share_installed, DisableMamlZipShare},
     {&PolicyState::maml_zip_release_expires_at, &kh_maml_zip_release_installed, DisableMamlZipRelease},
     {&PolicyState::bg_thread_priority_expires_at, &kh_bg_thread_priority_installed, DisableBgThreadPriority},
+    {&PolicyState::folder_blur_expires_at, &kh_folder_blur_installed, DisableFolderBlur},
+    {&PolicyState::drawer_blur_expires_at, &kh_drawer_blur_installed, DisableDrawerBlur},
 };
 
 void MaintainPolicy(PolicyState* state, uint64_t now) {
@@ -581,6 +603,20 @@ bool CommitMamlZipReleaseCommand(PolicyState* state, const RequestHeader& header
     return true;
 }
 
+bool CommitFolderBlurCommand(PolicyState* state, const RequestHeader& header, uint64_t now) {
+    state->folder_blur_expires_at = header.foreground
+            ? now + uint64_t{kNativeMonetExpiryMs} * kNanosecondsPerMs : 0u;
+    __atomic_store_n(&kh_folder_blur_enabled, header.foreground, __ATOMIC_RELEASE);
+    return true;
+}
+
+bool CommitDrawerBlurCommand(PolicyState* state, const RequestHeader& header, uint64_t now) {
+    state->drawer_blur_expires_at = header.foreground
+            ? now + uint64_t{kNativeMonetExpiryMs} * kNanosecondsPerMs : 0u;
+    __atomic_store_n(&kh_drawer_blur_enabled, header.foreground, __ATOMIC_RELEASE);
+    return true;
+}
+
 bool CommitBgThreadPriorityCommand(PolicyState* state, const RequestHeader& header, uint64_t now) {
     const bool enabled = header.foreground == 1u;
     state->bg_thread_priority_expires_at = enabled
@@ -624,6 +660,11 @@ constexpr CommandSpec kCommandSpecs[] = {
      CommitMamlZipReleaseCommand},
     {kNativeBgThreadPriorityCommand, kNativeBgThreadPriorityCapability, ValidateThemeMaterials,
      CommitBgThreadPriorityCommand},
+    {kNativeFolderBlurCommand, kNativeFolderBlurCapability, ValidateThemeMaterials,
+     CommitFolderBlurCommand},
+    {kNativeDrawerBlurCommand, kNativeDrawerBlurCapability, ValidateThemeMaterials,
+     CommitDrawerBlurCommand},
+
 };
 
 const CommandSpec* FindCommandSpec(uint32_t opcode) {
