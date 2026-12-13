@@ -1,4 +1,16 @@
 <resources>
+    <string name="release_notes_1_23_0_introduction">KeiHome now supports HyperOS System Launcher 1029. This update restores settings that stopped working after launcher updates and adds more control over appearance and background redraws.</string>
+    <string-array name="release_notes_1_23_0_changes">
+        <item>Fixed Dock glass clipping with some themes and improved compatibility for app labels, icon dimming, Monet colors and Recents.</item>
+        <item>On supported launchers, choose light or dark app labels, use the default launcher mask for adaptive icons, or keep the original shape of large icons.</item>
+        <item>Simplify blur transitions separately for folders and the app drawer. You can also defer animated drawer icons until they become visible.</item>
+        <item>An optional setting pauses carousel cards when the card or its home screen page is hidden. It is off by default.</item>
+        <item>Reduced redraws after certain icon animations stop, minute updates of static backgrounds and repeated icon work when opening and closing folders.</item>
+        <item>Fixed mask and animation matching for some layered icons and improved notification icon refresh after custom icon changes.</item>
+        <item>About shows the installed launcher version. Runtime status now reports module activation and cleanup of older versions separately.</item>
+    </string-array>
+    <string name="release_notes_1_23_0_footnote">Restart System Launcher once after updating to load the new native library. To throttle idle animations, enable “Throttle idle dynamic icon frame rate” in Performance, then regenerate and apply the pack from its saved source. No new download is needed.</string>
+
     <string name="release_notes_1_22_0_introduction">KeiHome supports HyperOS System Launcher 0338 and restores blur to small folders when using third-party icons. You can dim app names and notification badges separately in dark mode, choose from four icon mask modes, and get the same offline access to built-in icons in a smaller download.</string>
     <string-array name="release_notes_1_22_0_changes">
         <item>Support for System Launcher 8.01.03.338\nUpdated Monet icon selection, image recovery, and Dock glass matching. On a Xiaomi 17 Pro running 0338, the launcher loaded the updated module and displayed glass on both the Dock and the search bar.</item>
