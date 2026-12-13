@@ -25,7 +25,7 @@ ROLES = {
     "FolderIconWidget._folderTitleTextStyle": ["GridConfig.getTitleTextSize"],
     "_RemoteComposeViewState._maybeStartTicker": [
         "RemoteComposeDocument.animates", "RemoteComposeDocument.hasParticleSystem",
-        "_RemoteComposeViewState._hasMarquee", "Ticker.start", "_WidgetTicker.dispose"],
+        "_RemoteComposeViewState._hasMarquee", "Ticker.start", "_WidgetTicker.dispose", "_Timer.cancel"],
     "FolderClingGetxController.titleExitEditingMode": [
         "FolderInfoModel.markTitleEditedByUser", "FolderClingGetxController.setTitle"],
     "FolderClingGetxController.setTitle": ["FolderInfoModel.setTitle"],

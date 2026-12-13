@@ -76,4 +76,27 @@ def exercise(image, report):
                         {STATE+0x27: timer, STATE+0x1f: ticker, ticker+7: active}, {1: STATE})
             assert pc == (cancel if timer != NULL else expected)
             cases.append(f"timer={timer != NULL}, ticker={ticker != NULL}, active={active != NULL}")
+    # Enter just after each managed predicate. The 1029 decision must retain
+    # listener-driven clocks, marquee and particles even without document animation.
+    _, edges = report["roles"]["_RemoteComposeViewState._maybeStartTicker"]
+    animates, = edges["RemoteComposeDocument.animates"]
+    marquee, = edges["_RemoteComposeViewState._hasMarquee"]
+    particles, = edges["RemoteComposeDocument.hasParticleSystem"]
+    dispose, = edges["_WidgetTicker.dispose"]
+    cancel = min(edges["_Timer.cancel"])
+    env = {STACK-16: STATE, STATE+0x1b: STATE+512, STATE+0x1f: STATE+256,
+           STATE+0x27: STATE+192, STACK+8: END}
+    for origin, fallback in ((animates, marquee), (marquee, particles)):
+        for enabled in (True, False):
+            pc, _ = run(origin+4, {fallback, cancel, dispose, END}, env,
+                        {0: NULL + (32 if enabled else 48)})
+            assert pc == (cancel if enabled else fallback)
+            cases.append(f"predicate={origin:#x}, enabled={enabled}")
+    for particle in (False, True):
+        for listener in (False, True):
+            pc, _ = run(particles+4, {cancel, dispose, END},
+                        {**env, STACK-8: NULL + (32 if listener else 48)},
+                        {0: NULL + (32 if particle else 48)})
+            assert pc == (cancel if particle or listener else dispose)
+            cases.append(f"particle={particle}, listener={listener}")
     return cases

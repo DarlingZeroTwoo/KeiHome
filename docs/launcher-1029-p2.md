@@ -81,3 +81,29 @@ python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inp
 随后 recentsDispose 的 show 因持有权失效被跳过。录像可见回到首页，时钟从
 00:08 变为 00:09。pre.json 与 post.json 相同。没有声称真机命中 cancelTentative，
 也没有改动第三方模块、重命名用户文件夹或把 MAML 时钟当作 RemoteCompose 样本。
+
+## 12 月 14 日复核
+
+沿用上面的 1029 原包和命令。当前检测 34 个角色，11 次破坏必要条件的
+负例均被拒绝。24 个分支场景中，新增 8 个针对 RemoteCompose 的
+`_maybeStartTicker`。从各个托管谓词返回处起步，提供已有 timer、ticker 和
+合成的文档指针，观察到以下分支。
+
+- 文档动画、跑马灯任一为真会进入取消低频 timer 的路径，准备使用 ticker。
+- 二者都为假时还要检查粒子和监听器。两个条件中任一个成立仍会进入
+  ticker 路径。两个条件都不成立才进入已有 ticker 的释放调用。
+- `_onTick` 仍处理系统时间、触摸表达式、粒子和下一帧期限。启动和停止
+  不是单一的页面可见性判断。本次没有添加全局停帧开关。需用真实
+  RemoteCompose 挂件核对页外、遮挡、重新可见和移除时的更新。
+
+其余新增检查覆盖 1029 单包刷新中的旧缓存、V2 普通及单色缓存、图标句柄
+和更新回调。Dock 主题图通过 `HotseatThemeBackgroundData.parse` 解码
+九宫格，更新时发布新数据，旧图经 `_disposeAfterFrame` 等待帧结束。
+实验叠加玻璃时要沿用这套所有权；不能缓存已归还的旧图。当前 Pandora
+主题没有单独的 com.miui.home 资源，三份手头 MTZ 也未发现明确以 Dock
+或 Hotseat 命名的背景条目，尚不能据此验证真机九宫格拉伸。
+
+应用标题的 `IconTitleColorController._reload` 读取主题颜色并更新
+ValueNotifier。文件夹标题有单独的 `_folderTitleTextStyle` 和网格字号读取。
+两条路径需要分开实测。该结果不证明文件夹忽略应用标题色，也没有修改
+现有标题选项。上述断言仅用于离线核对，不参与运行时版本判断。
