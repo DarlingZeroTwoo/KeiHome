@@ -99,4 +99,20 @@ def exercise(image, report):
                         {0: NULL + (32 if particle else 48)})
             assert pc == (cancel if particle or listener else dispose)
             cases.append(f"particle={particle}, listener={listener}")
+    # Respect the sentinel and requested delay even when there is a frame-rate limit.
+    clamp, edges = report["roles"]["RemoteComposeFrameDriver.clampNextFrame"]
+    fps, = edges["RemoteComposeFrameDriver._defaultFps"]
+    unsigned = (1 << 64) - 1
+    pc, result = run(clamp, {END, fps}, {}, {2: unsigned})
+    assert pc == END and result == unsigned
+    cases.append("frame sentinel stays -1")
+    for interval in (0, 1, 8, 900):
+        pc, result = run(clamp, {END, fps}, {}, {2: interval})
+        assert pc == fps and result == max(1, interval)
+        cases.append(f"frame request={interval}")
+    # Resume after the VM rounding helper, with a simulated minimum delay.
+    for requested in (1, 16, 17, 1000):
+        pc, result = run(clamp + 0xc4, {END}, {STACK+8: END}, {1: 17, 19: requested})
+        assert pc == END and result == max(17, requested)
+        cases.append(f"frame floor=17 request={requested}")
     return cases

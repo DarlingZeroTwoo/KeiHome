@@ -21,6 +21,7 @@ ROLES = {
     "HotseatThemeBackgroundData.parse": [
         "decodeNinePatchChunk", "HotseatThemeBackgroundData._sliceFromChunk"],
     "HotseatThemeBackground._disposeAfterFrame": ["SchedulerBinding.endOfFrame", "Future.then"],
+    "RemoteComposeFrameDriver.clampNextFrame": ["RemoteComposeFrameDriver._defaultFps"],
     "IconTitleColorController._reload": ["ThemeResourcesSystem.getColor", "ValueNotifier.value="],
     "FolderIconWidget._folderTitleTextStyle": ["GridConfig.getTitleTextSize"],
     "_RemoteComposeViewState._maybeStartTicker": [
@@ -121,7 +122,8 @@ if __name__ == "__main__":
     image = Image(args.library)
     report = inspect(image)
     if args.negative:
-        for owner, offset in (("IconPackageRefresher.refreshPackageIcons", None),
+        for owner, offset in (("RemoteComposeFrameDriver.clampNextFrame", None),
+                              ("IconPackageRefresher.refreshPackageIcons", None),
                               ("HotseatThemeBackgroundData.parse", None),
                               ("HotseatThemeBackground._disposeAfterFrame", None),
                               ("IconTitleColorController._reload", None),
