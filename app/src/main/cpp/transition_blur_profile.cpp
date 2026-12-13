@@ -22,9 +22,11 @@ TransitionBlurSites ResolveTransitionBlur(const Arm64DartEntryIndex& im) {
             if (t && w(p) == 0xfc5e83a0 && w(p-4) == 0x8b1c8042 &&
                 w(p-8) == 0xb8413002 && w(p-12) == 0x8b1c8021 && w(p-16) == 0xb840f001 &&
                 w(p-20) == 0xf85f83a0 && call(p-24) == p+36 && w(p-28) == 0xfc407000 &&
-                w(p+8) == 0xaa1603e0 && w(p+20) == 0xd65f03c0 &&
+                w(p+8) == 0xaa1603e0 && w(p+12) == 0xaa1d03ef &&
+                w(p+16) == 0xa8c179fd && w(p+20) == 0xd65f03c0 &&
                 w(t) == first && w(t+12) == 0xaa0103e0 && w(t+16) == 0xaa0203e3 &&
-                w(t+24) == 0xb8423002 && w(t+36) == 0x54000200 &&
+                w(t+24) == 0xb8423002 && w(t+28) == 0x8b1c8042 &&
+                w(t+32) == 0x6b16005f && w(t+36) == 0x54000200 &&
                 call(t+44) && call(t+60) == t+104 && call(t+80) && w(t+96) == 0xd65f03c0) {
                 sites.folder = p;
                 ++folders;

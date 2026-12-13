@@ -8,32 +8,45 @@
 #include <sys/mman.h>
 
 extern "C" {
+extern const uint8_t kh_folder_start[], kh_folder_back[], kh_folder_skip[], kh_folder_flag[], kh_folder_state[];
 extern const uint8_t kh_blur_start[], kh_blur_back[], kh_blur_flag[], kh_blur_end[];
 }
 
 namespace {
-size_t offset(const uint8_t* p) {
-    return reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(kh_blur_start);
-}
+// Written only by the launcher UI isolate. No managed references.
+alignas(16) uint64_t folderState[5]{};
 void install(const IconHighlightImage& image, size_t at, uint32_t load,
              uint32_t* enabled, uint32_t* installed) {
+    const bool folder = enabled == &kh_folder_blur_enabled;
+    const auto* start = folder ? kh_folder_start : kh_blur_start;
+    const auto offset = [start](const uint8_t* p) {
+        return reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(start);
+    };
+    const auto size = offset(folder ? kh_blur_end : kh_folder_start);
+    const auto resume = offset(folder ? kh_folder_back : kh_blur_back);
     const long page = sysconf(_SC_PAGESIZE);
-    if (!at || page <= 0 || offset(kh_blur_end) > size_t(page) ||
+    if (!at || page <= 0 || size > size_t(page) ||
         kh::arm64::ReadWord(image, at) != load) return;
     const uintptr_t site = reinterpret_cast<uintptr_t>(image.base) + at;
     auto* code = static_cast<uint8_t*>(AllocateLauncherGlassCode(&site, 1, size_t(page)));
     if (!code) return;
     const auto pc = reinterpret_cast<uintptr_t>(code);
-    uint32_t branch = 0, back = 0;
+    uint32_t branch = 0, back = 0, skip = 0;
     if (!LauncherGlassBranch(site, pc, &branch) ||
-        !LauncherGlassBranch(pc + offset(kh_blur_back), site + 4, &back)) {
+        !LauncherGlassBranch(pc + resume, site + 4, &back) ||
+        (folder && !LauncherGlassBranch(pc + offset(kh_folder_skip), site + 8, &skip))) {
         munmap(code, size_t(page));
         return;
     }
-    memcpy(code, kh_blur_start, offset(kh_blur_end));
+    memcpy(code, start, size);
     memcpy(code, &load, 4);
-    memcpy(code + offset(kh_blur_back), &back, 4);
-    memcpy(code + offset(kh_blur_flag), &enabled, sizeof(enabled));
+    memcpy(code + resume, &back, 4);
+    memcpy(code + offset(folder ? kh_folder_flag : kh_blur_flag), &enabled, sizeof(enabled));
+    if (folder) {
+        auto* state = folderState;
+        memcpy(code + offset(kh_folder_skip), &skip, 4);
+        memcpy(code + offset(kh_folder_state), &state, sizeof(state));
+    }
     if (!SealLauncherGlassCode(code, size_t(page))) {
         munmap(code, size_t(page));
         return;

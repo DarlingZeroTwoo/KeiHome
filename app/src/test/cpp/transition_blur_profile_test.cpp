@@ -26,10 +26,13 @@ int main(int argc, char** argv) {
         printf("%s folder=%zx drawer=%zx\n", argv[i], s.folder, s.drawer);
         if (strstr(argv[i], "/1029/") || strstr(argv[i], "/0343/")) {
             assert(s.folder && s.drawer);
-            b[s.folder] ^= 1;
-            const auto folderBad = resolve(b, true);
-            assert(!folderBad.folder && folderBad.drawer == s.drawer);
-            b[s.folder] ^= 1;
+            // Skipping the BL is valid only with an intact return sequence.
+            for (size_t delta : {0, 8, 12, 16}) {
+                b[s.folder + delta] ^= 1;
+                const auto bad = resolve(b, true);
+                assert(!bad.folder && bad.drawer == s.drawer);
+                b[s.folder + delta] ^= 1;
+            }
             b[s.drawer + 7] ^= 0x80;
             const auto drawerBad = resolve(b, true);
             assert(!drawerBad.drawer && drawerBad.folder == s.folder);
