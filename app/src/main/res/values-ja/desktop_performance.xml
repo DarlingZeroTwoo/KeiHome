@@ -3,7 +3,7 @@
     <string name="desktop_performance_title">ホーム画面のパフォーマンス</string>
     <string name="desktop_performance_summary">ZIP共有・非同期解放・スレッド優先度・静止時制限</string>
 
-    <string name="desktop_perf_status_idle_title">4 件の最適化が利用可能</string>
+    <string name="desktop_perf_status_idle_title">ホーム画面のパフォーマンス設定</string>
     <string name="desktop_perf_status_partial_title">パフォーマンス最適化を一部有効化中</string>
     <string name="desktop_perf_status_all_title">すべてのパフォーマンス最適化が有効</string>
     <string name="desktop_perf_status_restart_title">更新反映のためホーム画面を再起動</string>
@@ -60,7 +60,7 @@
     <string name="desktop_perf_idle_rate_apply_note">次回のアイコンパック生成または再適用から反映されます</string>
 
     <string name="desktop_perf_entry_bottlenecks_title">ホーム画面の課題とスイッチ対応表</string>
-    <string name="desktop_perf_entry_bottlenecks_summary">4 件の課題と各スイッチ有効化後の改善内容を確認</string>
+    <string name="desktop_perf_entry_bottlenecks_summary">各設定の対象と表示への影響を確認</string>
     <string name="desktop_perf_entry_builtin_title">内蔵ホットパス最適化と既定オフ方針</string>
     <string name="desktop_perf_entry_builtin_summary">C++ / Xposed 最適化は自動有効、この画面のスイッチは既定オフ</string>
 
@@ -108,4 +108,15 @@
     <string name="runtime_cap_maml_share">MAML ZIP 共有</string>
     <string name="runtime_cap_maml_release">MAML 非同期解放</string>
     <string name="runtime_cap_bg_thread_priority">バックグラウンド優先度</string>
+    <string name="desktop_perf_pill_folder_blur">フォルダのぼかし</string>
+    <string name="desktop_perf_folder_blur_title">フォルダのぼかしを簡略化</string>
+    <string name="desktop_perf_folder_blur_summary">フォルダの開閉時に背景のぼかしを段階的に更新します。</string>
+    <string name="desktop_perf_folder_blur_help">アイコンの移動と最終的な背景は維持します。ぼかしの変化が気になる場合はオフにしてください。</string>
+    <string name="desktop_perf_sheet_cap_folder_blur">フォルダのぼかし · %1$s</string>
+    <string name="desktop_perf_pill_drawer_blur">ドロワーのぼかし</string>
+    <string name="desktop_perf_drawer_blur_title">ドロワーのぼかしを簡略化</string>
+    <string name="desktop_perf_drawer_blur_summary">アプリドロワーの開閉時に背景のぼかしの段階を減らします。</string>
+    <string name="desktop_perf_drawer_blur_help">ドロワーモードのビューのぼかしに適用します。ジェスチャーの追従とスクロールは維持します。変化が気になる場合はオフにしてください。</string>
+    <string name="desktop_perf_sheet_cap_drawer_blur">ドロワーのぼかし · %1$s</string>
+    <string name="desktop_perf_blur_unavailable">対応するぼかしアニメーションが見つかりません。</string>
 </resources>

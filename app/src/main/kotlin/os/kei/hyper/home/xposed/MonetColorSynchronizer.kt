@@ -125,6 +125,8 @@ internal class MonetColorSynchronizer(
   private val mamlZipShare = LauncherPerformanceToggleLease()
   private val mamlZipRelease = LauncherPerformanceToggleLease()
   private val bgThreadPriority = LauncherPerformanceToggleLease()
+  private val folderBlur = LauncherPerformanceToggleLease()
+  private val drawerBlur = LauncherPerformanceToggleLease()
   private val appearancePrimary = AppearancePrimaryResolver(iconTheme, hasAppearanceVariants)
   private val themeIdentityCache = ActiveThemeIdentityCache(iconTheme)
 
@@ -241,6 +243,32 @@ internal class MonetColorSynchronizer(
     }
     return bgThreadPriority.synchronize(enabled, user, SystemClock::elapsedRealtime, current) { attempted ->
       native.executeForProcess(context, LauncherBridgeCommand.SetBgThreadPriority(enabled), attempted)
+    }
+  }
+  fun synchronizeFolderBlur(baseContext: Context, preferences: SharedPreferences?, mayWrite: () -> Boolean): Boolean {
+    if (!mayWrite() || Thread.currentThread().isInterrupted) return false
+    val user = currentUserId() ?: return false
+    val context = contextForUser(baseContext, user) ?: return false
+    val enabled = os.kei.hyper.home.data.LauncherPerformancePreferences.readChoice(preferences).folderBlur
+    val current = {
+      mayWrite() && !Thread.currentThread().isInterrupted && currentUserId() == user &&
+        os.kei.hyper.home.data.LauncherPerformancePreferences.readChoice(preferences).folderBlur == enabled
+    }
+    return folderBlur.synchronize(enabled, user, SystemClock::elapsedRealtime, current) { attempted ->
+      native.executeForProcess(context, LauncherBridgeCommand.SetFolderBlur(enabled), attempted)
+    }
+  }
+  fun synchronizeDrawerBlur(baseContext: Context, preferences: SharedPreferences?, mayWrite: () -> Boolean): Boolean {
+    if (!mayWrite() || Thread.currentThread().isInterrupted) return false
+    val user = currentUserId() ?: return false
+    val context = contextForUser(baseContext, user) ?: return false
+    val enabled = os.kei.hyper.home.data.LauncherPerformancePreferences.readChoice(preferences).drawerBlur
+    val current = {
+      mayWrite() && !Thread.currentThread().isInterrupted && currentUserId() == user &&
+        os.kei.hyper.home.data.LauncherPerformancePreferences.readChoice(preferences).drawerBlur == enabled
+    }
+    return drawerBlur.synchronize(enabled, user, SystemClock::elapsedRealtime, current) { attempted ->
+      native.executeForProcess(context, LauncherBridgeCommand.SetDrawerBlur(enabled), attempted)
     }
   }
   private val materialIdentityGeneration = AtomicLong()
@@ -399,6 +427,10 @@ internal class MonetColorSynchronizer(
       greeting.capabilities and NativeMonetProtocol.MAML_ZIP_RELEASE_CAPABILITY != 0
     val bgThreadPriorityAvailable = greeting != null &&
       greeting.capabilities and NativeMonetProtocol.BG_THREAD_PRIORITY_CAPABILITY != 0
+    val folderBlurAvailable = greeting != null &&
+      greeting.capabilities and NativeMonetProtocol.FOLDER_BLUR_CAPABILITY != 0
+    val drawerBlurAvailable = greeting != null &&
+      greeting.capabilities and NativeMonetProtocol.DRAWER_BLUR_CAPABILITY != 0
     val perfCheckedAt = SystemClock.elapsedRealtime()
     val report = RuntimeStatusReport(
       requestId = request.id, userId = request.userId,
@@ -431,6 +463,12 @@ internal class MonetColorSynchronizer(
       ),
       launcherBgThreadPriorityEnabled = bgThreadPriority.acknowledgedEnabled(
         acknowledgementProcess.takeIf { bgThreadPriorityAvailable }, request.userId, perfCheckedAt,
+      ),
+      launcherFolderBlurEnabled = folderBlur.acknowledgedEnabled(
+        acknowledgementProcess.takeIf { folderBlurAvailable }, request.userId, perfCheckedAt,
+      ),
+      launcherDrawerBlurEnabled = drawerBlur.acknowledgedEnabled(
+        acknowledgementProcess.takeIf { drawerBlurAvailable }, request.userId, perfCheckedAt,
       ),
       iconTheme = if (request.includeIconTheme && activeUser == request.userId) {
         fun describeForStatus(s: ThemeAppearanceVariants.ActiveAppearanceStatus?): SystemIconThemeReport {

@@ -102,6 +102,8 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
   val shareSupported = desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.MAML_ZIP_SHARE)
   val releaseSupported = desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.MAML_ZIP_RELEASE)
   val bgPrioritySupported = desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.BG_THREAD_PRIORITY)
+  val folderBlurSupported = desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.FOLDER_BLUR)
+  val drawerBlurSupported = desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.DRAWER_BLUR)
   val launcherNeedsRestart = launcherNeedsRestartAfterUpdate(
     launcherStartTicks = report?.launcherStartTicks,
     ticksPerSecond = ticksPerSecond,
@@ -129,10 +131,24 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
     effectiveChoice.bgThreadPriority,
     refreshes[5],
   )
+  val folderBlurStatus = rememberDesktopOperationStatus(
+    if (framework.readFailed) DesktopFeatureStatus.READ_FAILED
+    else desktopFolderBlurStatus(state, runtime, inScope, now, version, scopeChecking, launcherNeedsRestart),
+    effectiveChoice.folderBlur,
+    refreshes[5],
+  )
+  val drawerBlurStatus = rememberDesktopOperationStatus(
+    if (framework.readFailed) DesktopFeatureStatus.READ_FAILED
+    else desktopDrawerBlurStatus(state, runtime, inScope, now, version, scopeChecking, launcherNeedsRestart),
+    effectiveChoice.drawerBlur,
+    refreshes[5],
+  )
   val needsRestartPrompt =
     shareStatus == DesktopFeatureStatus.RESTART_REQUIRED ||
       releaseStatus == DesktopFeatureStatus.RESTART_REQUIRED ||
-      bgPriorityStatus == DesktopFeatureStatus.RESTART_REQUIRED
+      bgPriorityStatus == DesktopFeatureStatus.RESTART_REQUIRED ||
+      folderBlurStatus == DesktopFeatureStatus.RESTART_REQUIRED ||
+      drawerBlurStatus == DesktopFeatureStatus.RESTART_REQUIRED
 
   var showDiagnostics by remember { mutableStateOf(false) }
   var diagnosticsTab by remember { mutableIntStateOf(0) }
@@ -145,10 +161,14 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
     shareEnabled = effectiveChoice.mamlZipShare,
     releaseEnabled = effectiveChoice.mamlZipRelease,
     bgPriorityEnabled = effectiveChoice.bgThreadPriority,
+    folderBlurEnabled = effectiveChoice.folderBlur,
+    drawerBlurEnabled = effectiveChoice.drawerBlur,
     idleRateEnabled = appPreferences.dynamicIconIdleRate,
     shareStatus = shareStatus,
     releaseStatus = releaseStatus,
     bgPriorityStatus = bgPriorityStatus,
+    folderBlurStatus = folderBlurStatus,
+    drawerBlurStatus = drawerBlurStatus,
     needsRestart = needsRestartPrompt,
     onOpenDiagnostics = { openDiagnostics(0) },
     onRefresh = { model.refresh(5, DesktopSection.PERFORMANCE) },
@@ -168,9 +188,13 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
       shareSupported = shareSupported,
       releaseSupported = releaseSupported,
       bgPrioritySupported = bgPrioritySupported,
+      folderBlurSupported = folderBlurSupported,
+      drawerBlurSupported = drawerBlurSupported,
       shareStatus = shareStatus,
       releaseStatus = releaseStatus,
       bgPriorityStatus = bgPriorityStatus,
+      folderBlurStatus = folderBlurStatus,
+      drawerBlurStatus = drawerBlurStatus,
       onSave = model.launcherPerformance::save,
       onRetry = {
         state.pending?.let(model.launcherPerformance::save)
@@ -220,9 +244,13 @@ internal fun DesktopPerformanceContent(model: HomeViewModel) {
     shareStatus = shareStatus,
     releaseStatus = releaseStatus,
     bgPriorityStatus = bgPriorityStatus,
+    folderBlurStatus = folderBlurStatus,
+    drawerBlurStatus = drawerBlurStatus,
     shareEnabled = effectiveChoice.mamlZipShare,
     releaseEnabled = effectiveChoice.mamlZipRelease,
     bgPriorityEnabled = effectiveChoice.bgThreadPriority,
+    folderBlurEnabled = effectiveChoice.folderBlur,
+    drawerBlurEnabled = effectiveChoice.drawerBlur,
     idleRateEnabled = appPreferences.dynamicIconIdleRate,
     needsRestart = needsRestartPrompt,
     onOpenLauncherSettings = { openLauncherAppInfo(context) },
@@ -291,15 +319,19 @@ private fun DesktopPerformanceStatusCard(
   shareEnabled: Boolean,
   releaseEnabled: Boolean,
   bgPriorityEnabled: Boolean,
+  folderBlurEnabled: Boolean,
+  drawerBlurEnabled: Boolean,
   idleRateEnabled: Boolean,
   shareStatus: DesktopFeatureStatus,
   releaseStatus: DesktopFeatureStatus,
   bgPriorityStatus: DesktopFeatureStatus,
+  folderBlurStatus: DesktopFeatureStatus,
+  drawerBlurStatus: DesktopFeatureStatus,
   needsRestart: Boolean,
   onOpenDiagnostics: () -> Unit,
   onRefresh: () -> Unit,
 ) {
-  val nativeStatuses = listOf(shareStatus, releaseStatus, bgPriorityStatus)
+  val nativeStatuses = listOf(shareStatus, releaseStatus, bgPriorityStatus, folderBlurStatus, drawerBlurStatus)
   val hasError = nativeStatuses.any {
     it == DesktopFeatureStatus.ERROR ||
       it == DesktopFeatureStatus.READ_FAILED ||
@@ -314,13 +346,17 @@ private fun DesktopPerformanceStatusCard(
   val shareUsable = shareStatus != DesktopFeatureStatus.UNAVAILABLE && shareStatus != DesktopFeatureStatus.RESTART_REQUIRED
   val releaseUsable = releaseStatus != DesktopFeatureStatus.UNAVAILABLE && releaseStatus != DesktopFeatureStatus.RESTART_REQUIRED
   val bgPriorityUsable = bgPriorityStatus != DesktopFeatureStatus.UNAVAILABLE && bgPriorityStatus != DesktopFeatureStatus.RESTART_REQUIRED
+  val folderBlurUsable = folderBlurStatus != DesktopFeatureStatus.UNAVAILABLE && folderBlurStatus != DesktopFeatureStatus.RESTART_REQUIRED
+  val drawerBlurUsable = drawerBlurStatus != DesktopFeatureStatus.UNAVAILABLE && drawerBlurStatus != DesktopFeatureStatus.RESTART_REQUIRED
   val enabledCount = listOf(
     shareEnabled && shareUsable,
     releaseEnabled && releaseUsable,
     bgPriorityEnabled && bgPriorityUsable,
+    folderBlurEnabled && folderBlurUsable,
+    drawerBlurEnabled && drawerBlurUsable,
     idleRateEnabled,
   ).count { it }
-  val totalAvailable = listOf(shareUsable, releaseUsable, bgPriorityUsable, true).count { it }
+  val totalAvailable = listOf(shareUsable, releaseUsable, bgPriorityUsable, folderBlurUsable, drawerBlurUsable, true).count { it }
 
   val tone = when {
     hasError -> StatusTone.ERROR
@@ -387,6 +423,24 @@ private fun DesktopPerformanceStatusCard(
         Modifier.testTag("desktop.performance.bg-priority.status"),
       )
       MetadataPill(
+        desktopStatusBadge(
+          stringResource(R.string.desktop_perf_pill_folder_blur),
+          if (folderBlurEnabled) onText else offText,
+          folderBlurStatus,
+        ),
+        desktopPillColor(folderBlurStatus),
+        Modifier.testTag("desktop.performance.folder-blur.status"),
+      )
+      MetadataPill(
+        desktopStatusBadge(
+          stringResource(R.string.desktop_perf_pill_drawer_blur),
+          if (drawerBlurEnabled) onText else offText,
+          drawerBlurStatus,
+        ),
+        desktopPillColor(drawerBlurStatus),
+        Modifier.testTag("desktop.performance.drawer-blur.status"),
+      )
+      MetadataPill(
         stringResource(
           R.string.desktop_status_badge,
           stringResource(R.string.desktop_perf_pill_idle),
@@ -415,9 +469,13 @@ private fun LauncherMamlPerformanceCard(
   shareSupported: Boolean?,
   releaseSupported: Boolean?,
   bgPrioritySupported: Boolean?,
+  folderBlurSupported: Boolean?,
+  drawerBlurSupported: Boolean?,
   shareStatus: DesktopFeatureStatus,
   releaseStatus: DesktopFeatureStatus,
   bgPriorityStatus: DesktopFeatureStatus,
+  folderBlurStatus: DesktopFeatureStatus,
+  drawerBlurStatus: DesktopFeatureStatus,
   onSave: (LauncherPerformanceChoice) -> Unit,
   onRetry: () -> Unit,
 ) {
@@ -443,6 +501,22 @@ private fun LauncherMamlPerformanceCard(
     unavailable = state.unavailable,
     hasSaved = state.saved != null,
     supported = bgPrioritySupported,
+    scopeChecking = scopeChecking,
+  )
+  val folderBlurEnabled = desktopControlEnabled(
+    inScope = inScope,
+    saving = state.saving,
+    unavailable = state.unavailable,
+    hasSaved = state.saved != null,
+    supported = folderBlurSupported,
+    scopeChecking = scopeChecking,
+  )
+  val drawerBlurEnabled = desktopControlEnabled(
+    inScope = inScope,
+    saving = state.saving,
+    unavailable = state.unavailable,
+    hasSaved = state.saved != null,
+    supported = drawerBlurSupported,
     scopeChecking = scopeChecking,
   )
 
@@ -504,6 +578,44 @@ private fun LauncherMamlPerformanceCard(
         onCheckedChange = { checked -> onSave(effectiveChoice.copy(bgThreadPriority = checked)) },
       )
       DesktopSettingProgress(bgPriorityStatus, tag = "desktop.performance.bg-priority.progress")
+      Os4InsetDivider(start = 16.dp)
+      Os4ExplainedSwitchPreference(
+        title = stringResource(R.string.desktop_perf_folder_blur_title),
+        summary = when {
+          readFailed -> stringResource(R.string.theme_effects_read_failed)
+          scopeChecking -> stringResource(R.string.scope_loading)
+          !inScope -> stringResource(R.string.desktop_perf_maml_share_scope)
+          folderBlurStatus == DesktopFeatureStatus.RESTART_REQUIRED ->
+            stringResource(R.string.desktop_perf_bg_prio_restart)
+          folderBlurSupported == false -> stringResource(R.string.desktop_perf_blur_unavailable)
+          else -> stringResource(R.string.desktop_perf_folder_blur_summary)
+        },
+        explanation = stringResource(R.string.desktop_perf_folder_blur_help),
+        checked = effectiveChoice.folderBlur,
+        enabled = folderBlurEnabled,
+        tag = "desktop.performance.folder-blur",
+        onCheckedChange = { checked -> onSave(effectiveChoice.copy(folderBlur = checked)) },
+      )
+      DesktopSettingProgress(folderBlurStatus, tag = "desktop.performance.folder-blur.progress")
+      Os4InsetDivider(start = 16.dp)
+      Os4ExplainedSwitchPreference(
+        title = stringResource(R.string.desktop_perf_drawer_blur_title),
+        summary = when {
+          readFailed -> stringResource(R.string.theme_effects_read_failed)
+          scopeChecking -> stringResource(R.string.scope_loading)
+          !inScope -> stringResource(R.string.desktop_perf_maml_share_scope)
+          drawerBlurStatus == DesktopFeatureStatus.RESTART_REQUIRED ->
+            stringResource(R.string.desktop_perf_bg_prio_restart)
+          drawerBlurSupported == false -> stringResource(R.string.desktop_perf_blur_unavailable)
+          else -> stringResource(R.string.desktop_perf_drawer_blur_summary)
+        },
+        explanation = stringResource(R.string.desktop_perf_drawer_blur_help),
+        checked = effectiveChoice.drawerBlur,
+        enabled = drawerBlurEnabled,
+        tag = "desktop.performance.drawer-blur",
+        onCheckedChange = { checked -> onSave(effectiveChoice.copy(drawerBlur = checked)) },
+      )
+      DesktopSettingProgress(drawerBlurStatus, tag = "desktop.performance.drawer-blur.progress")
       Os4AnimatedVisibility(visible = state.failed && inScope, label = "launcher-perf-retry") {
         Column {
           Os4InsetDivider(start = 16.dp)
@@ -589,9 +701,13 @@ private fun DesktopPerformanceDiagnosticsSheet(
   shareStatus: DesktopFeatureStatus,
   releaseStatus: DesktopFeatureStatus,
   bgPriorityStatus: DesktopFeatureStatus,
+  folderBlurStatus: DesktopFeatureStatus,
+  drawerBlurStatus: DesktopFeatureStatus,
   shareEnabled: Boolean,
   releaseEnabled: Boolean,
   bgPriorityEnabled: Boolean,
+  folderBlurEnabled: Boolean,
+  drawerBlurEnabled: Boolean,
   idleRateEnabled: Boolean,
   needsRestart: Boolean,
   onOpenLauncherSettings: () -> Unit,
@@ -663,6 +779,22 @@ private fun DesktopPerformanceDiagnosticsSheet(
               effect = R.string.desktop_perf_issue_bg_prio_effect,
               pillText = nativeIssuePillText(bgPriorityStatus, bgPriorityEnabled),
               pillColor = nativeIssuePillColor(bgPriorityStatus, bgPriorityEnabled),
+            )
+            PerformanceIssueCard(
+              title = R.string.desktop_perf_pill_drawer_blur,
+              problem = R.string.desktop_perf_drawer_blur_summary,
+              toggle = R.string.desktop_perf_drawer_blur_title,
+              effect = R.string.desktop_perf_drawer_blur_help,
+              pillText = nativeIssuePillText(drawerBlurStatus, drawerBlurEnabled),
+              pillColor = nativeIssuePillColor(drawerBlurStatus, drawerBlurEnabled),
+            )
+            PerformanceIssueCard(
+              title = R.string.desktop_perf_pill_folder_blur,
+              problem = R.string.desktop_perf_folder_blur_summary,
+              toggle = R.string.desktop_perf_folder_blur_title,
+              effect = R.string.desktop_perf_folder_blur_help,
+              pillText = nativeIssuePillText(folderBlurStatus, folderBlurEnabled),
+              pillColor = nativeIssuePillColor(folderBlurStatus, folderBlurEnabled),
             )
             PerformanceIssueCard(
               title = R.string.desktop_perf_issue_idle_title,
@@ -764,6 +896,22 @@ private fun DesktopPerformanceDiagnosticsSheet(
                     text = stringResource(
                       R.string.desktop_perf_sheet_cap_bg_prio,
                       hookCapabilityText(bgPriorityStatus),
+                    ),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                  )
+                  Text(
+                    text = stringResource(
+                      R.string.desktop_perf_sheet_cap_folder_blur,
+                      hookCapabilityText(folderBlurStatus),
+                    ),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                  )
+                  Text(
+                    text = stringResource(
+                      R.string.desktop_perf_sheet_cap_drawer_blur,
+                      hookCapabilityText(drawerBlurStatus),
                     ),
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceSecondary,

@@ -3,7 +3,7 @@
     <string name="desktop_performance_title">Home screen performance</string>
     <string name="desktop_performance_summary">Dynamic icon archive sharing, cleanup, thread priority &amp; throttling</string>
 
-    <string name="desktop_perf_status_idle_title">4 home screen optimizations available</string>
+    <string name="desktop_perf_status_idle_title">Home screen performance options</string>
     <string name="desktop_perf_status_partial_title">Performance optimizations partially active</string>
     <string name="desktop_perf_status_all_title">All performance optimizations active</string>
     <string name="desktop_perf_status_restart_title">Restart Home screen to load update</string>
@@ -60,7 +60,7 @@
     <string name="desktop_perf_idle_rate_apply_note">Takes effect the next time you generate or re-apply an icon pack.</string>
 
     <string name="desktop_perf_entry_bottlenecks_title">Launcher bottlenecks &amp; toggle guide</string>
-    <string name="desktop_perf_entry_bottlenecks_summary">See 4 home screen issues and what each toggle improves</string>
+    <string name="desktop_perf_entry_bottlenecks_summary">Review performance options and their visual trade-offs</string>
     <string name="desktop_perf_entry_builtin_title">Built-in hot paths &amp; default-off policy</string>
     <string name="desktop_perf_entry_builtin_summary">C++ &amp; Xposed optimizations stay active; page toggles default off</string>
 
@@ -108,4 +108,15 @@
     <string name="runtime_cap_maml_share">MAML ZIP sharing</string>
     <string name="runtime_cap_maml_release">MAML async cleanup</string>
     <string name="runtime_cap_bg_thread_priority">Background thread priority</string>
+    <string name="desktop_perf_pill_folder_blur">Folder blur</string>
+    <string name="desktop_perf_folder_blur_title">Simplify folder blur</string>
+    <string name="desktop_perf_folder_blur_summary">Update the background blur in steps while opening or closing a folder.</string>
+    <string name="desktop_perf_folder_blur_help">Only the blur changes in steps. Icon movement and the final background stay unchanged. Turn this off if you notice stepping.</string>
+    <string name="desktop_perf_sheet_cap_folder_blur">Folder blur · %1$s</string>
+    <string name="desktop_perf_pill_drawer_blur">Drawer blur</string>
+    <string name="desktop_perf_drawer_blur_title">Simplify app drawer blur</string>
+    <string name="desktop_perf_drawer_blur_summary">Use fewer blur levels while swiping the app drawer.</string>
+    <string name="desktop_perf_drawer_blur_help">Applies to the view blur animation in drawer mode. Scrolling and gesture tracking keep their original timing. Turn this off if blur changes look abrupt.</string>
+    <string name="desktop_perf_sheet_cap_drawer_blur">Drawer blur · %1$s</string>
+    <string name="desktop_perf_blur_unavailable">This launcher does not expose a compatible blur animation.</string>
 </resources>

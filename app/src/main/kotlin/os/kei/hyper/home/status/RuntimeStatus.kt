@@ -23,11 +23,13 @@ internal object LauncherRuntimeCapabilities {
   const val MAML_ZIP_SHARE = 1024
   const val MAML_ZIP_RELEASE = 2048
   const val BG_THREAD_PRIORITY = 4096
+  const val FOLDER_BLUR = 131072
+  const val DRAWER_BLUR = 262144
   const val PERSISTENT_CHANNEL = 8192
   const val RECENTS_WHITE_BACKING = 16384
   const val LABEL_BADGE_DIMMING = 32768
   const val APPEARANCE = 65536
-  const val KNOWN = 131071
+  const val KNOWN = 524287
 
   fun isValid(bits: Int): Boolean = bits in 0..KNOWN && (bits and APPEARANCE == 0 || bits and LABELS != 0) && (bits and GLASS_PAIR == 0 || bits and GLASS != 0) &&
     (bits and DOCK_HORIZONTAL_PADDING == 0 || bits and (DOCK or DOCK_LAYOUT) == (DOCK or DOCK_LAYOUT))
@@ -76,6 +78,8 @@ internal data class RuntimeStatusReport(
   val launcherMamlZipShareEnabled: Boolean? = null,
   val launcherMamlZipReleaseEnabled: Boolean? = null,
   val launcherBgThreadPriorityEnabled: Boolean? = null,
+  val launcherFolderBlurEnabled: Boolean? = null,
+  val launcherDrawerBlurEnabled: Boolean? = null,
   val launcherLabelBadgeDimmingActive: Boolean? = null,
 ) {
   fun supportsLauncherCapability(capability: Int): Boolean? =
@@ -123,6 +127,16 @@ internal data class RuntimeStatusReport(
       supportsLauncherCapability(LauncherRuntimeCapabilities.BG_THREAD_PRIORITY) == true &&
       launcherBgThreadPriorityEnabled == enabled
 
+  fun acknowledgesFolderBlur(enabled: Boolean?): Boolean =
+    enabled != null &&
+      supportsLauncherCapability(LauncherRuntimeCapabilities.FOLDER_BLUR) == true &&
+      launcherFolderBlurEnabled == enabled
+
+  fun acknowledgesDrawerBlur(enabled: Boolean?): Boolean =
+    enabled != null &&
+      supportsLauncherCapability(LauncherRuntimeCapabilities.DRAWER_BLUR) == true &&
+      launcherDrawerBlurEnabled == enabled
+
   fun isFresh(now: Long): Boolean = now >= checkedAtElapsed && now - checkedAtElapsed <= FRESHNESS_MS
 
   fun matches(request: RuntimeStatusRequest, now: Long): Boolean = request.isPending(now) && requestId == request.id &&
@@ -131,9 +145,11 @@ internal data class RuntimeStatusReport(
   // Schema 11 has 26 pipe-delimited fields; schemas 1..10 retain their field positions.
   // [23] MAML shared ZIP ACK (-1/0/1); [24] MAML deferred release ACK (-1/0/1);
   // [25] Background thread priority governance ACK (-1/0/1).
+  private val hasBlurAck get() = launcherFolderBlurEnabled != null || launcherDrawerBlurEnabled != null
+
   // Schema 13 appends the appearance ACK only for a supporting launcher.
   fun encode(): String = listOf(
-    if (launcherAppearance == null) "12" else "13", requestId, userId, moduleVersion, checkedAtElapsed, nativeState.name,
+    if (hasBlurAck) "14" else if (launcherAppearance == null) "12" else "13", requestId, userId, moduleVersion, checkedAtElapsed, nativeState.name,
     launcherPid ?: 0, launcherStartTicks ?: 0, refresh?.callbacks ?: -1,
     refresh?.completedAtMillis ?: 0,
     Base64.getEncoder().encodeToString(detail.orEmpty().take(400).toByteArray(Charsets.UTF_8)),
@@ -150,7 +166,10 @@ internal data class RuntimeStatusReport(
     launcherMamlZipReleaseEnabled?.let { if (it) 1 else 0 } ?: -1,
     launcherBgThreadPriorityEnabled?.let { if (it) 1 else 0 } ?: -1,
     launcherLabelBadgeDimmingActive?.let { if (it) 1 else 0 } ?: -1,
-  ).joinToString("|") + (launcherAppearance?.let { "|$it" } ?: "")
+  ).joinToString("|") + if (hasBlurAck) {
+    listOf("", launcherAppearance ?: -1, launcherFolderBlurEnabled?.compareTo(false) ?: -1,
+      launcherDrawerBlurEnabled?.compareTo(false) ?: -1).joinToString("|")
+  } else launcherAppearance?.let { "|$it" }.orEmpty()
 
   companion object {
     const val FRESHNESS_MS = 30_000L
@@ -163,7 +182,9 @@ internal data class RuntimeStatusReport(
           (fields.size == 19 && fields[0] == "6") || (fields.size == 20 && fields[0] == "7") ||
           (fields.size == 21 && fields[0] == "8") || (fields.size == 23 && fields[0] == "9") ||
           (fields.size == 25 && fields[0] == "10") || (fields.size == 26 && fields[0] == "11") ||
-          (fields.size == 27 && fields[0] == "12") || (fields.size == 28 && fields[0] == "13"))) null else {
+          (fields.size == 27 && fields[0] == "12") || (fields.size == 28 && fields[0] == "13") ||
+          (fields.size == 30 && fields[0] == "14" && fields[27].toInt() >= -1 &&
+            fields[28].toInt() in -1..1 && fields[29].toInt() in -1..1))) null else {
         val state = NativeRuntimeState.valueOf(fields[5])
         val pid = fields[6].toInt().takeIf { it > 0 }
         val start = fields[7].toLong().takeIf { it > 0 }
@@ -176,7 +197,9 @@ internal data class RuntimeStatusReport(
           refresh = if (count >= 0 && refreshedAt > 0) IconRefreshReceipt(count, refreshedAt) else null,
           detail = String(Base64.getDecoder().decode(fields[10]), Charsets.UTF_8).takeIf { it.isNotEmpty() },
           iconTheme = fields.getOrNull(11)?.takeIf { it.isNotEmpty() }?.let(SystemIconThemeReport::decode),
-          launcherAppearance = fields.getOrNull(27)?.toInt(),
+          launcherAppearance = fields.getOrNull(27)?.toInt()?.takeUnless { fields.size == 30 && it == -1 },
+          launcherFolderBlurEnabled = fields.getOrNull(28)?.toInt()?.takeIf { it >= 0 }?.let { it == 1 },
+          launcherDrawerBlurEnabled = fields.getOrNull(29)?.toInt()?.takeIf { it >= 0 }?.let { it == 1 },
           launcherLabelMode = fields.getOrNull(12)?.toInt()?.takeIf { it in 0..2 },
           dockGlassEnabled = fields.getOrNull(13)?.toInt()?.takeIf { it in 0..1 }?.let { it == 1 },
           dockGlassPid = fields.getOrNull(14)?.toInt()?.takeIf { it > 0 },

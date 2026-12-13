@@ -3,7 +3,7 @@
     <string name="desktop_performance_title">桌面性能</string>
     <string name="desktop_performance_summary">动态图标共享、异步释放、后台优先级与降帧</string>
 
-    <string name="desktop_perf_status_idle_title">发现 4 项可优化桌面开销</string>
+    <string name="desktop_perf_status_idle_title">桌面性能选项</string>
     <string name="desktop_perf_status_partial_title">桌面性能优化已部分开启</string>
     <string name="desktop_perf_status_all_title">已开启全部桌面性能优化</string>
     <string name="desktop_perf_status_restart_title">请重启系统桌面以加载新模块</string>
@@ -60,7 +60,7 @@
     <string name="desktop_perf_idle_rate_apply_note">将在下次生成或重新应用图标包时生效</string>
 
     <string name="desktop_perf_entry_bottlenecks_title">桌面瓶颈与开关对照</string>
-    <string name="desktop_perf_entry_bottlenecks_summary">查看 4 项系统桌面性能问题与开启后的改善</string>
+    <string name="desktop_perf_entry_bottlenecks_summary">查看各项开销、适用场景和视觉取舍</string>
     <string name="desktop_perf_entry_builtin_title">内置热路径与默认关闭说明</string>
     <string name="desktop_perf_entry_builtin_summary">C++ 与 Xposed 核心优化已自动生效，本页开关默认关闭</string>
 
@@ -108,4 +108,15 @@
     <string name="runtime_cap_maml_share">MAML 目录共享</string>
     <string name="runtime_cap_maml_release">MAML 异步释放</string>
     <string name="runtime_cap_bg_thread_priority">后台线程优先级治理</string>
+    <string name="desktop_perf_pill_folder_blur">文件夹模糊</string>
+    <string name="desktop_perf_folder_blur_title">简化文件夹模糊过渡</string>
+    <string name="desktop_perf_folder_blur_summary">开合文件夹时，分档更新背景模糊。</string>
+    <string name="desktop_perf_folder_blur_help">仅调整模糊进度，保留图标位移和最终背景。若感觉模糊变化不够连贯，可关闭此项。</string>
+    <string name="desktop_perf_sheet_cap_folder_blur">文件夹模糊 · %1$s</string>
+    <string name="desktop_perf_pill_drawer_blur">抽屉模糊</string>
+    <string name="desktop_perf_drawer_blur_title">简化抽屉模糊过渡</string>
+    <string name="desktop_perf_drawer_blur_summary">上滑或收起抽屉时，减少背景模糊的变化档位。</string>
+    <string name="desktop_perf_drawer_blur_help">适用于抽屉模式的视图模糊动画，保留原有的手势跟随和列表滚动。若感觉模糊变化突兀，可关闭此项。</string>
+    <string name="desktop_perf_sheet_cap_drawer_blur">抽屉模糊 · %1$s</string>
+    <string name="desktop_perf_blur_unavailable">当前系统桌面未找到兼容的模糊动画。</string>
 </resources>

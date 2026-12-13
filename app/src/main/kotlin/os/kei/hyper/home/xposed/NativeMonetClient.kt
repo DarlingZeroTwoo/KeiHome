@@ -48,6 +48,8 @@ internal enum class BridgeChannel {
   MAML_ZIP_SHARE,
   MAML_ZIP_RELEASE,
   BG_THREAD_PRIORITY,
+  FOLDER_BLUR,
+  DRAWER_BLUR,
 }
 
 /**
@@ -147,6 +149,20 @@ internal sealed class LauncherBridgeCommand(
   ) {
     override fun encodeWireRequest(): ByteArray =
       NativeMonetProtocol.bgThreadPriorityRequest(enabled)
+  }
+  data class SetFolderBlur(val enabled: Boolean) : LauncherBridgeCommand(
+    channel = BridgeChannel.FOLDER_BLUR,
+    readinessCapability = NativeMonetProtocol.FOLDER_BLUR_CAPABILITY,
+  ) {
+    override fun encodeWireRequest(): ByteArray =
+      NativeMonetProtocol.folderBlurRequest(enabled)
+  }
+  data class SetDrawerBlur(val enabled: Boolean) : LauncherBridgeCommand(
+    channel = BridgeChannel.DRAWER_BLUR,
+    readinessCapability = NativeMonetProtocol.DRAWER_BLUR_CAPABILITY,
+  ) {
+    override fun encodeWireRequest(): ByteArray =
+      NativeMonetProtocol.drawerBlurRequest(enabled)
   }
 }
 
@@ -622,6 +638,8 @@ internal object NativeMonetProtocol {
   const val MAML_ZIP_SHARE_CAPABILITY = LauncherRuntimeCapabilities.MAML_ZIP_SHARE
   const val MAML_ZIP_RELEASE_CAPABILITY = LauncherRuntimeCapabilities.MAML_ZIP_RELEASE
   const val BG_THREAD_PRIORITY_CAPABILITY = LauncherRuntimeCapabilities.BG_THREAD_PRIORITY
+  const val FOLDER_BLUR_CAPABILITY = LauncherRuntimeCapabilities.FOLDER_BLUR
+  const val DRAWER_BLUR_CAPABILITY = LauncherRuntimeCapabilities.DRAWER_BLUR
   const val PERSISTENT_CHANNEL_CAPABILITY = LauncherRuntimeCapabilities.PERSISTENT_CHANNEL
   private const val ENABLED = 1
   private const val THEME_MATERIALS = 2
@@ -633,6 +651,8 @@ internal object NativeMonetProtocol {
   private const val MAML_ZIP_SHARE = 12
   private const val MAML_ZIP_RELEASE = 13
   private const val BG_THREAD_PRIORITY = 14
+  private const val FOLDER_BLUR = 15
+  private const val DRAWER_BLUR = 16
   private const val MAX_ENTRIES = 512
   private const val MAX_ENTRY_BYTES = 255
 
@@ -698,6 +718,10 @@ internal object NativeMonetProtocol {
 
   fun bgThreadPriorityRequest(enabled: Boolean): ByteArray =
     header(flags = BG_THREAD_PRIORITY, foreground = if (enabled) 1 else 0, background = 0, count = 0).array()
+  fun folderBlurRequest(enabled: Boolean): ByteArray =
+    header(flags = FOLDER_BLUR, foreground = if (enabled) 1 else 0, background = 0, count = 0).array()
+  fun drawerBlurRequest(enabled: Boolean): ByteArray =
+    header(flags = DRAWER_BLUR, foreground = if (enabled) 1 else 0, background = 0, count = 0).array()
 
   fun validGlassPolicy(policy: Int): Boolean =
     policy in 0..10 && (policy and 3) <= 2 && (policy ushr 2) <= 2
@@ -761,7 +785,8 @@ internal object NativeMonetProtocol {
     if (readinessCapability != MONET_CAPABILITY && readinessCapability != DOCK_GLASS_CAPABILITY &&
       readinessCapability != LAUNCHER_GLASS_CAPABILITY && readinessCapability != ICON_DIMMING_CAPABILITY &&
       readinessCapability != MAML_ZIP_SHARE_CAPABILITY && readinessCapability != MAML_ZIP_RELEASE_CAPABILITY &&
-      readinessCapability != BG_THREAD_PRIORITY_CAPABILITY)
+      readinessCapability != BG_THREAD_PRIORITY_CAPABILITY && readinessCapability != FOLDER_BLUR_CAPABILITY &&
+      readinessCapability != DRAWER_BLUR_CAPABILITY)
       return reject("native readiness capability unsupported")
     var outgoing = request
     val requiredCapability = if (request == null) readinessCapability else {
@@ -812,6 +837,8 @@ internal object NativeMonetProtocol {
         MAML_ZIP_SHARE -> MAML_ZIP_SHARE_CAPABILITY
         MAML_ZIP_RELEASE -> MAML_ZIP_RELEASE_CAPABILITY
         BG_THREAD_PRIORITY -> BG_THREAD_PRIORITY_CAPABILITY
+        FOLDER_BLUR -> FOLDER_BLUR_CAPABILITY
+        DRAWER_BLUR -> DRAWER_BLUR_CAPABILITY
         else -> return reject("native request opcode unsupported")
       }
     }
@@ -830,6 +857,8 @@ internal object NativeMonetProtocol {
       else if (requiredCapability == MAML_ZIP_SHARE_CAPABILITY) "native MAML ZIP share capability unavailable"
       else if (requiredCapability == MAML_ZIP_RELEASE_CAPABILITY) "native MAML ZIP release capability unavailable"
       else if (requiredCapability == BG_THREAD_PRIORITY_CAPABILITY) "native background thread priority capability unavailable"
+      else if (requiredCapability == FOLDER_BLUR_CAPABILITY) "native folder blur capability unavailable"
+      else if (requiredCapability == DRAWER_BLUR_CAPABILITY) "native drawer blur capability unavailable"
       else "native theme materials capability unavailable")
     }
     val command = outgoing ?: return true

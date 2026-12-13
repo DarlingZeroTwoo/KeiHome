@@ -7,6 +7,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuntimeStatusReportTest {
+  @Test fun transitionCapabilitiesRequireIndividualAcknowledgements() {
+    val report = ready.copy(launcherCapabilities = LauncherRuntimeCapabilities.FOLDER_BLUR or
+      LauncherRuntimeCapabilities.DRAWER_BLUR, launcherFolderBlurEnabled = false,
+      launcherDrawerBlurEnabled = true)
+    val restored = requireNotNull(RuntimeStatusReport.decode(report.encode()))
+    assertTrue(restored.acknowledgesFolderBlur(false))
+    assertFalse(restored.acknowledgesFolderBlur(true))
+    assertTrue(restored.acknowledgesDrawerBlur(true))
+    assertFalse(restored.acknowledgesDrawerBlur(false))
+    assertFalse(ready.acknowledgesFolderBlur(false))
+    assertNull(RuntimeStatusReport.decode(report.encode().dropLast(1) + "2"))
+    assertNull(RuntimeStatusReport.decode(report.encode() + "|1"))
+  }
+
   @Test fun inboxLogsSanitizedStatusChangesWithoutRepeatingObservations() {
     val unavailable = ready.copy(nativeState = NativeRuntimeState.UNAVAILABLE,
       detail = "broker\nbusy\u0000again\u2028later\u2029now", launcherCapabilities = 0)
@@ -142,7 +156,7 @@ class RuntimeStatusReportTest {
   @Test fun capabilitiesAllowZeroAndRequireKnownBitsAndAResidentLauncherIdentity() {
     assertEquals(8192, LauncherRuntimeCapabilities.PERSISTENT_CHANNEL)
     assertEquals(16384, LauncherRuntimeCapabilities.RECENTS_WHITE_BACKING)
-    assertEquals(131071, LauncherRuntimeCapabilities.KNOWN)
+    assertEquals(524287, LauncherRuntimeCapabilities.KNOWN)
     for (bits in 0..LauncherRuntimeCapabilities.KNOWN) {
       val report = ready.copy(launcherCapabilities = bits)
       if ((bits and 65536 == 0 || bits and 4 != 0) && (bits and 64 == 0 || bits and 16 != 0) && (bits and 128 == 0 || bits and 40 == 40))
