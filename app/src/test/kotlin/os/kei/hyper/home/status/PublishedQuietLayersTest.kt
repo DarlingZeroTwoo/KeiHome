@@ -74,25 +74,39 @@ class PublishedQuietLayersTest {
       LocalNativeIconValidator.validate(output)
       ZipFile(output).use { out ->
         fun ZipFile.data(p: String) = getInputStream(requireNotNull(getEntry(p))).use { it.readBytes() }
-        for (name in listOf("com.miui.gallery.MainActivity", "com.android.mms.ui.MmsTabActivity",
+        val paths = out.entries().asSequence().map { it.name }.toSet()
+        val promoted = paths.filter { p ->
+          p.endsWith("/config.xml") && !zip.data(p).contentEquals(out.data(p))
+        }
+        assertEquals(49, promoted.size)
+        for (owner in listOf("com.miui.gallery.MainActivity", "com.android.mms.ui.MmsTabActivity",
           "com.miui.weather2.ActivityWeatherMain", "com.android.deskclock.DeskClockTabActivity",
           "com.android.camera.Camera", "com.android.vending.AssetBrowserActivity", "org.telegram.messenger.beta")) {
-          val root = "layer_animating_icons/$name/"
+          assertTrue(owner, "layer_animating_icons/$owner/config.xml" in promoted)
+        }
+        val images = mutableSetOf<String>()
+        for (name in promoted) {
+          val root = name.removeSuffix("config.xml")
           val config = NativeLayerConfig.parse(out.data(root + "config.xml"), IconPackLimits(),
-            availableLayers = NativeLayerConfig.availableLayerDirectories(root,
-              out.entries().asSequence().map { it.name }.toSet()))
+            availableLayers = NativeLayerConfig.availableLayerDirectories(root, paths))
           assertTrue(name, "0" in config.fancyOnly)
           val xml = out.data(root + "0/fancy/manifest.xml").decodeToString()
           assertTrue(name, xml.contains("""frameRate="0" useVariableUpdater="none""""))
           val image = xml.substringAfter("src=\"").substringBefore('"')
+          images += image
           assertArrayEquals(zip.data(root + "0/quiet/quietImage.png"), out.data(root + "0/fancy/" + image))
         }
+        assertEquals(setOf("quietImage.png", "bg.png", "keihome_plate.png"), images)
+        val rewritten = promoted.toSet() + promoted.map { it.removeSuffix("config.xml") + "0/fancy/manifest.xml" }
         for (entry in zip.entries().asSequence().filter { !it.isDirectory }) {
           val p = entry.name
-          if (!p.endsWith("/config.xml") && !p.endsWith("/0/fancy/manifest.xml")) {
+          if (p !in rewritten) {
             assertArrayEquals(p, zip.data(p), out.data(p))
           }
         }
+      }
+      System.getenv("KEIHOME_TEST_PLATE_OUTPUT")?.takeIf { it.isNotBlank() }?.let {
+        output.copyTo(File(it))
       }
     }
   }
