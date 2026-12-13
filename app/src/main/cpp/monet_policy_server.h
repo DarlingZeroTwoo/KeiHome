@@ -25,6 +25,7 @@ constexpr uint32_t kNativeMamlZipReleaseCapability = 2048u;
 constexpr uint32_t kNativeBgThreadPriorityCapability = 4096u;
 constexpr uint32_t kNativeFolderBlurCapability = 131072u;
 constexpr uint32_t kNativeDrawerBlurCapability = 262144u;
+constexpr uint32_t kNativeDrawerIdleCapability = 524288u;
 constexpr uint32_t kNativePersistentChannelCapability = 8192u;
 constexpr uint32_t kNativeRecentsWhiteBackingCapability = 16384u;
 constexpr uint32_t kNativeMonetMaxPackages = 512u;
@@ -44,6 +45,7 @@ constexpr uint32_t kNativeLabelBadgeDimmingCapability = 32768u;
 constexpr uint32_t kNativeBgThreadPriorityCommand = 14u;
 constexpr uint32_t kNativeFolderBlurCommand = 15u;
 constexpr uint32_t kNativeDrawerBlurCommand = 16u;
+constexpr uint32_t kNativeDrawerIdleCommand = 17u;
 constexpr uint32_t kNativeIconDimmingMinBrightness = 128u;
 constexpr uint32_t kNativeIconDimmingMaxBrightness = 255u;
 // Command 8 word 4: logical dp * 256; zero selects the native fallback.
@@ -128,9 +130,11 @@ extern uint32_t kh_maml_zip_release_enabled;
 extern uint32_t kh_bg_thread_priority_installed;
 extern uint32_t kh_folder_blur_installed;
 extern uint32_t kh_drawer_blur_installed;
+extern uint32_t kh_drawer_idle_installed;
 extern uint32_t kh_bg_thread_priority_enabled;
 extern uint32_t kh_folder_blur_enabled;
 extern uint32_t kh_drawer_blur_enabled;
+extern uint32_t kh_drawer_idle_enabled;
 extern uint32_t kh_recents_white_backing_installed;
 }
 

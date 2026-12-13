@@ -70,9 +70,11 @@ uint32_t kh_maml_zip_release_enabled = 0u;
 uint32_t kh_bg_thread_priority_installed = 0u;
 uint32_t kh_folder_blur_installed = 0u;
 uint32_t kh_drawer_blur_installed = 0u;
+uint32_t kh_drawer_idle_installed = 0u;
 uint32_t kh_bg_thread_priority_enabled = 0u;
 uint32_t kh_folder_blur_enabled = 0u;
 uint32_t kh_drawer_blur_enabled = 0u;
+uint32_t kh_drawer_idle_enabled = 0u;
 uint32_t kh_recents_white_backing_installed = 0u;
 }
 
@@ -122,6 +124,7 @@ struct PolicyState {
     uint64_t bg_thread_priority_expires_at;
     uint64_t folder_blur_expires_at;
     uint64_t drawer_blur_expires_at;
+    uint64_t drawer_idle_expires_at;
 };
 
 struct RequestHeader {
@@ -175,6 +178,9 @@ uint32_t InstalledCapabilities() {
     const uint32_t drawer_blur =
         __atomic_load_n(&kh_drawer_blur_installed, __ATOMIC_ACQUIRE) == 1u
             ? kNativeDrawerBlurCapability : 0u;
+    const uint32_t drawer_idle =
+        __atomic_load_n(&kh_drawer_idle_installed, __ATOMIC_ACQUIRE) == 1u
+            ? kNativeDrawerIdleCapability : 0u;
     const uint32_t recents_white_backing =
         __atomic_load_n(&kh_recents_white_backing_installed, __ATOMIC_ACQUIRE) == 1u
             ? kNativeRecentsWhiteBackingCapability : 0u;
@@ -183,7 +189,7 @@ uint32_t InstalledCapabilities() {
     const uint32_t appearance = labels && __atomic_load_n(&kh_appearance_installed, __ATOMIC_ACQUIRE)
             ? kAppearanceCapability : 0u;
     return appearance | label_badge_dimming | monet | materials | labels | dock | glass | wallpaper_reconnect |
-            icon_dimming | maml_zip_share | maml_zip_release | bg_thread_priority | folder_blur | drawer_blur |
+            icon_dimming | maml_zip_share | maml_zip_release | bg_thread_priority | folder_blur | drawer_blur | drawer_idle |
             recents_white_backing;
 }
 
@@ -460,6 +466,9 @@ void DisableFolderBlur() {
 void DisableDrawerBlur() {
     __atomic_store_n(&kh_drawer_blur_enabled, uint32_t{0}, __ATOMIC_RELEASE);
 }
+void DisableDrawerIdle() {
+    __atomic_store_n(&kh_drawer_idle_enabled, uint32_t{0}, __ATOMIC_RELEASE);
+}
 
 void DisableBgThreadPriority() {
 #if defined(__ANDROID__)
@@ -486,6 +495,7 @@ constexpr PolicyFeatureSlot kPolicyFeatureSlots[] = {
     {&PolicyState::bg_thread_priority_expires_at, &kh_bg_thread_priority_installed, DisableBgThreadPriority},
     {&PolicyState::folder_blur_expires_at, &kh_folder_blur_installed, DisableFolderBlur},
     {&PolicyState::drawer_blur_expires_at, &kh_drawer_blur_installed, DisableDrawerBlur},
+    {&PolicyState::drawer_idle_expires_at, &kh_drawer_idle_installed, DisableDrawerIdle},
 };
 
 void MaintainPolicy(PolicyState* state, uint64_t now) {
@@ -616,6 +626,12 @@ bool CommitDrawerBlurCommand(PolicyState* state, const RequestHeader& header, ui
     __atomic_store_n(&kh_drawer_blur_enabled, header.foreground, __ATOMIC_RELEASE);
     return true;
 }
+bool CommitDrawerIdleCommand(PolicyState* state, const RequestHeader& header, uint64_t now) {
+    state->drawer_idle_expires_at = header.foreground
+            ? now + uint64_t{kNativeMonetExpiryMs} * kNanosecondsPerMs : 0u;
+    __atomic_store_n(&kh_drawer_idle_enabled, header.foreground, __ATOMIC_RELEASE);
+    return true;
+}
 
 bool CommitBgThreadPriorityCommand(PolicyState* state, const RequestHeader& header, uint64_t now) {
     const bool enabled = header.foreground == 1u;
@@ -664,6 +680,8 @@ constexpr CommandSpec kCommandSpecs[] = {
      CommitFolderBlurCommand},
     {kNativeDrawerBlurCommand, kNativeDrawerBlurCapability, ValidateThemeMaterials,
      CommitDrawerBlurCommand},
+    {kNativeDrawerIdleCommand, kNativeDrawerIdleCapability, ValidateThemeMaterials,
+     CommitDrawerIdleCommand},
 
 };
 

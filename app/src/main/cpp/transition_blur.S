@@ -95,3 +95,47 @@ kh_folder_state:
 .Lstate: .quad 0
 kh_blur_end:
 .section .note.GNU-stack,"",%progbits
+
+// Only the initial resume boolean. The callback keeps its timer, visibility
+// detector and later resume/pause logic. X2 holds the widget before the ADD.
+.section .rodata.drawer_idle,"a",%progbits
+.balign 8
+.global kh_idle_start, kh_idle_back, kh_idle_flag, kh_idle_end
+kh_idle_start:
+    nop
+    stp x16, x17, [x15, #-32]!
+    mrs x17, nzcv
+    str x17, [x15, #16]
+    ldr x16, 1f
+    ldar w16, [x16]
+    cbz w16, 2f
+    ldur w16, [x1, #0xb]
+    add x16, x16, x28, lsl #32
+    ldur w16, [x16, #0x63]
+    tbz w16, #0, 2f
+    cmp w16, w22
+    b.eq 2f
+    add x16, x16, x28, lsl #32
+    ldur x17, [x16, #-1]
+    ubfx x17, x17, #12, #20
+    cmp x17, #94
+    b.ne 2f
+    ldur w17, [x16, #7]
+    cmp w17, #16
+    b.lo 2f
+    ldur x16, [x16, #15]
+    ldr x17, 3f
+    eor x16, x16, x17
+    lsl x16, x16, #8
+    cbnz x16, 2f
+    add x2, x22, #0x30
+2:  ldr x17, [x15, #16]
+    msr nzcv, x17
+    ldp x16, x17, [x15], #32
+kh_idle_back:
+    nop
+.balign 8
+3:  .ascii "drawer_\0"
+kh_idle_flag:
+1:  .quad 0
+kh_idle_end:

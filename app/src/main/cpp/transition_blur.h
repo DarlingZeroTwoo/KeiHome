@@ -5,6 +5,7 @@
 struct TransitionBlurSites {
     size_t folder = 0;
     size_t drawer = 0;
+    size_t drawerIdle = 0;
 };
 TransitionBlurSites ResolveTransitionBlur(const Arm64DartEntryIndex& image);
 void InstallTransitionBlur(const IconHighlightImage& image, TransitionBlurSites sites);

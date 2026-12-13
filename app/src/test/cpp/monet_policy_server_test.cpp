@@ -1400,6 +1400,11 @@ int main() {
         assert((InstalledCapabilities() & kNativeMamlZipReleaseCapability) != 0u);
         assert((InstalledCapabilities() & kNativeBgThreadPriorityCapability) != 0u);
         PolicyState transition{};
+        assert(!ApplyRequest(&transition, Request(kNativeDrawerIdleCommand, 1u, 0u, {}), 1u));
+        kh_drawer_idle_installed = 1u;
+        assert(!ApplyRequest(&transition, Request(kNativeDrawerIdleCommand, 2u, 0u, {}), 1u));
+        assert(ApplyRequest(&transition, Request(kNativeDrawerIdleCommand, 1u, 0u, {}), 9u));
+        assert(kh_drawer_idle_enabled);
         assert(!ApplyRequest(&transition, Request(kNativeDrawerBlurCommand, 1u, 0u, {}), 1u));
         kh_folder_blur_installed = kh_drawer_blur_installed = 1u;
         assert(!ApplyRequest(&transition, Request(kNativeFolderBlurCommand, 2u, 0u, {}), 2u));
@@ -1410,6 +1415,10 @@ int main() {
         assert(!kh_folder_blur_enabled && kh_drawer_blur_enabled);
         MaintainPolicy(&transition, transition.drawer_blur_expires_at);
         assert(!kh_drawer_blur_enabled);
+        assert(kh_drawer_idle_enabled);
+        MaintainPolicy(&transition, transition.drawer_idle_expires_at);
+        assert(!kh_drawer_idle_enabled);
+        kh_drawer_idle_installed = 0u;
         kh_folder_blur_installed = kh_drawer_blur_installed = 0u;
         PolicyState teardown{};
         assert(ApplyRequest(&teardown, Request(kNativeLauncherLabelsCommand, 2u, 0u, {}), 10u));

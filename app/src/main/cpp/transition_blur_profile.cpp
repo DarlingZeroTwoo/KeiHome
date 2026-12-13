@@ -9,11 +9,30 @@ using kh::arm64::DecodeBranch26;
 // The other progress consumers (scale, screen opacity, gestures) must see the original.
 TransitionBlurSites ResolveTransitionBlur(const Arm64DartEntryIndex& im) {
     TransitionBlurSites sites;
-    unsigned folders = 0, drawers = 0;
+    unsigned folders = 0, drawers = 0, initial = 0, tagReaders = 0;
     im.VisitCandidates(true, [&](size_t e, uint32_t first) {
         if (first != 0xa9bf79fd) return true;
         const auto w = [&](size_t i) { return ReadWord(im, i); };
         const auto call = [&](size_t i) { return DecodeBranch26(im, i); };
+        // MamlIconWidgetState.build reads the optional tag from the same widget
+        // layout as the initial visibility callback. Reject ambiguous layouts.
+        if (w(e+8) == 0xd10141ef && w(e+0x44) == 0xb845b022 &&
+            w(e+0x5c) == 0xb840b002 && w(e+0xb0) == 0xf81f03a4 &&
+            w(e+0xb4) == 0xb8463041 && w(e+0xb8) == 0x8b1c8021 &&
+            w(e+0xbc) == 0x6b16003f && w(e+0xc0) == 0x54000241) ++tagReaders;
+        if (w(e+8) == 0xd100a1ef && w(e+12) == 0xf9400fa0 &&
+            w(e+0x54) == 0xb840b022 && w(e+0x58) == 0x8b1c8042 &&
+            w(e+0x64) == 0xb845b043 && w(e+0x6c) == 0x37200163) {
+            const size_t p = e+0xa4;
+            const size_t t = call(p+8);
+            if (t && call(p-32) == t && w(p-4) == 0xf90001f0 &&
+                w(p) == 0x910082c2 && w(p+4) == 0xf9409364 && w(p+12) == 0xf85f83a2 &&
+                w(t) == first && w(t+8) == 0xd100a1ef && w(t+12) == 0xf81f03a1 &&
+                w(t+16) == 0xf81e83a2 && w(t+0x14c) == 0xaa0203e0 && w(t+0x158) == 0xb8007040) {
+                sites.drawerIdle = p;
+                ++initial;
+            }
+        }
         // Folder progress callback calls setScreenContentAlpha first, then
         // _setFolderClingBlur -> getStyleWithProgress, cached lists and Rx setter.
         if (w(e+8) == 0xd10081ef && w(e+12) == 0xf9400ba0) {
@@ -49,6 +68,7 @@ TransitionBlurSites ResolveTransitionBlur(const Arm64DartEntryIndex& im) {
         }
         return true;
     });
+    if (initial != 1 || tagReaders != 1) sites.drawerIdle = 0;
     if (folders != 1) sites.folder = 0;
     if (drawers != 1) sites.drawer = 0;
     return sites;

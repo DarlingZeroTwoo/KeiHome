@@ -22,10 +22,16 @@ int main(int argc, char** argv) {
         fclose(file);
         const auto s = resolve(b, true);
         const auto fallback = resolve(b, false);
-        assert(s.folder == fallback.folder && s.drawer == fallback.drawer);
+        assert(s.folder == fallback.folder && s.drawer == fallback.drawer && s.drawerIdle == fallback.drawerIdle);
         printf("%s folder=%zx drawer=%zx\n", argv[i], s.folder, s.drawer);
         if (strstr(argv[i], "/1029/") || strstr(argv[i], "/0343/")) {
-            assert(s.folder && s.drawer);
+            assert(s.folder && s.drawer && s.drawerIdle);
+            for (size_t delta : {0, 4, 8}) {
+                b[s.drawerIdle + delta] ^= 1;
+                auto bad = resolve(b, true);
+                assert(!bad.drawerIdle && bad.drawer == s.drawer && bad.folder == s.folder);
+                b[s.drawerIdle + delta] ^= 1;
+            }
             // Skipping the BL is valid only with an intact return sequence.
             for (size_t delta : {0, 8, 12, 16}) {
                 b[s.folder + delta] ^= 1;
@@ -40,7 +46,7 @@ int main(int argc, char** argv) {
             const auto copy = b;
             b.insert(b.end(), copy.begin(), copy.end());
             const auto duplicate = resolve(b, true);
-            assert(!duplicate.folder && !duplicate.drawer);
+            assert(!duplicate.folder && !duplicate.drawer && !duplicate.drawerIdle);
         }
     }
 }
