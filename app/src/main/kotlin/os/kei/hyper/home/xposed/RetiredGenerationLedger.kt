@@ -94,7 +94,7 @@ internal class RetiredGenerationLedger(
   private fun prune() {
     val iterator = entries.iterator()
     while (iterator.hasNext()) {
-      if (iterator.next().reference.get() == null) {
+      if (iterator.next().reference.refersTo(null)) {
         iterator.remove()
         // Validated conservation (lastGeneration = weakCleared + entries) prevents overflow.
         weakCleared++

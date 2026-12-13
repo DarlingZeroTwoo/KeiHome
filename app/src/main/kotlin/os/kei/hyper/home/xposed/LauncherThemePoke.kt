@@ -1,6 +1,7 @@
 package os.kei.hyper.home.xposed
 
 import android.content.res.Configuration
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Tells only HyperOS Home that its icon theme changed, so it reopens `/data/system/theme/icons`.
@@ -40,9 +41,9 @@ internal object LauncherThemePoke {
   // Descriptors live with this module generation. Never retain a service, process or lock.
   private val service by lazy { Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java) }
   private val extraField by lazy { Configuration::class.java.getField("extraConfig") }
-  private val controllers = object : ClassValue<Controller>() {
-    override fun computeValue(type: Class<*>) = Controller(type)
-  }
+  // ClassValue stores the value on the host Class. A module-defined descriptor there
+  // roots its loader for the life of system_server. Only the generation owns these maps.
+  private val controllers = ConcurrentHashMap<Class<*>, Controller>()
   private class Controller(type: Class<*>) {
     private val base = ancestor(type, "com.android.server.wm.WindowProcessController")
     val configuration = type.getMethod("getConfiguration")
@@ -50,9 +51,7 @@ internal object LauncherThemePoke {
     val dispatch = base.getDeclaredMethod("dispatchConfiguration", Configuration::class.java).apply { isAccessible = true }
     val state by lazy { base.getDeclaredMethod("getReportedProcState").apply { isAccessible = true } }
   }
-  private val managers = object : ClassValue<Manager>() {
-    override fun computeValue(type: Class<*>) = Manager(type)
-  }
+  private val managers = ConcurrentHashMap<Class<*>, Manager>()
   private class Manager(type: Class<*>) {
     private val base = ancestor(type, "com.android.server.wm.ActivityTaskManagerService")
     val lock = base.getDeclaredField("mGlobalLock").apply { isAccessible = true }
@@ -65,10 +64,10 @@ internal object LauncherThemePoke {
     if (launcherUid < 0) return "no-launcher-uid"
     val atms = service
       .invoke(null, "activity_task") ?: return "no-atms"
-    val manager = managers.get(atms.javaClass)
+    val manager = managers.computeIfAbsent(atms.javaClass, ::Manager)
     synchronized(manager.lock.get(atms)!!) {
       val process = manager.lookup.invoke(atms, LAUNCHER, launcherUid) ?: return "no-process"
-      val controller = controllers.get(process.javaClass)
+      val controller = controllers.computeIfAbsent(process.javaClass, ::Controller)
       val config = Configuration(controller.configuration.invoke(process) as Configuration)
       val reported = controller.last.get(process) as Configuration
       val extra = extraField.get(config) ?: return "no-miui-config"

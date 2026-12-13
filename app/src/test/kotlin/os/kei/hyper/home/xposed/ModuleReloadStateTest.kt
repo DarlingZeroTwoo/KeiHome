@@ -15,6 +15,12 @@ class ModuleReloadStateTest {
     report: (String) -> Unit = {},
   ) = ModuleReloadState(loader, "test", clean, report)
 
+  @Test fun themeDescriptorsCannotBeAttachedToProcessLifetimeHostClasses() {
+    // ActivityTaskManagerService and WindowProcessController can outlive all module generations.
+    val fields = LauncherThemePoke::class.java.declaredFields
+    assertTrue(fields.none { ClassValue::class.java.isAssignableFrom(it.type) })
+  }
+
   @Test fun legacyHostStateAndNullRemainCompatible() {
     val state = state()
     val host = loader()
