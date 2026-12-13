@@ -125,4 +125,10 @@
     <string name="desktop_perf_drawer_idle_help">閉じたドロワーの再描画を減らします。初回読み込みの確認にはホームを再起動してください。表示に問題があればオフにしてホームを再起動してください。</string>
     <string name="desktop_perf_drawer_idle_unavailable">このホームでは利用できません。</string>
     <string name="desktop_perf_sheet_cap_drawer_idle">ドロワーアイコン · %1$s</string>
+    <string name="desktop_perf_pill_carousel_idle">カルーセルカード</string>
+    <string name="desktop_perf_carousel_idle_title">画面外のカルーセルカードを一時停止</string>
+    <string name="desktop_perf_carousel_idle_summary">ページとカードの両方が表示されている間だけ、動きのあるサービスカードを更新します。</string>
+    <string name="desktop_perf_carousel_idle_help">おすすめウィジェットで非表示のカードの再描画を減らします。初回読み込みを確認するにはホームを再起動してください。ウィジェットを移動すると、ホームがカードを再構築するまでシステム標準の動作に戻ります。</string>
+    <string name="desktop_perf_carousel_idle_unavailable">このホームはページの表示状態に応じたカードの更新に対応していません。</string>
+    <string name="desktop_perf_sheet_cap_carousel_idle">カルーセルカード · %1$s</string>
 </resources>
