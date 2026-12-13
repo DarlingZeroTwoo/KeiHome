@@ -157,3 +157,11 @@ cover migration from 1.21.0 and repeated light/dark switches.
 Use `v1.22.0..HEAD` for the full 1.23.0 change history until release.
 This includes the device validation and contributor guidance, Gradle 9.9.4
 and build logic migrations committed before the version prefix changed.
+
+The three localized entries cover Home 1029 compatibility, appearance controls,
+folder and drawer blur, deferred drawer animation, optional carousel suspension,
+icon pack fixes, notification refresh and runtime status. The launcher restart
+loads the native library. Regenerating and applying an icon pack updates its
+resources independently. See [Pandora validation](launcher-1029-release.md)
+and the [idle measurements](launcher-idle-rendering.md). Keep the date and
+tag unset until the release tag exists.

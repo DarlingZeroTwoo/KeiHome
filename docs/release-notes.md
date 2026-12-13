@@ -68,7 +68,7 @@ reminder guides users to force-stop and reopen System Launcher once (with a
 direct shortcut to Launcher app info) and fall back to rebooting the device only
 if the new native build still does not load. Releases with native library
 updates (including `1.11.0`, `1.13.0`, `1.14.0`, `1.18.0`, `1.19.0`, `1.20.0`,
-`1.21.0`, and `1.22.0`) enable `recommendSystemRestart = true`.
+`1.21.0`, `1.22.0`, and `1.23.0`) enable `recommendSystemRestart = true`.
 First activation independently requires a full system restart after module
 enablement and scope authorization, followed by unlocking to the home screen.
 Finishing or skipping the guide and confirming version advice cannot satisfy
@@ -116,6 +116,10 @@ Home screen performance optimizations with diagnostics, and OS4 Glass rewrites
 across the Icon Packs status card, Release Notes, Onboarding Guide, Open-source
 Notices, and Contributors screens. Chinese, English and Japanese use matching
 version entries and feature groupings.
+
+The untagged 1.23.0 entry covers Home 1029, appearance controls, offscreen
+work, icon pack regeneration and notification refresh. See the
+[Pandora candidate checks](launcher-1029-release.md).
 
 The 1.22.0 entry covers changes since `v1.21.0`, including Home 0338, folder
 glass, dark-mode names and badges, icon storage and masks, import recovery,

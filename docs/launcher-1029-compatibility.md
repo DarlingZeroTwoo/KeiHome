@@ -1,5 +1,7 @@
 # Home 1029 适配与验收
 
+[1.23.0 发布前验收](launcher-1029-release.md)记录候选版本、策略忙状态复核、旧包升级及验证范围。
+
 [适配前的 0343 差异分析](launcher-1029-delta.md) 在代码改动之前提交。下列结果来自
 2026-12-12 的 pandora 和主机。证据目录为 `.artifacts/research/launcher-1029/`。
 

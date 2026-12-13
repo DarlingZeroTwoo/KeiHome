@@ -1,5 +1,8 @@
 # Home 1029 性能与后续功能计划
 
+P0-9 与 P0-10 结论见[绘制与实例测量](launcher-idle-rendering.md)和[快照取舍](launcher-workspace-snapshot.md)。
+当前保留底板与停帧优化，未启用跨实例快照共享或按底图引用跳过绘制。
+
 基线见 [1029 适配](launcher-1029-compatibility.md)，原始符号与功能线索见
 [0343 差异分析](launcher-1029-delta.md)。本轮主机对照、APK、mapping 和设备记录保留在
 `.artifacts/research/1029-p0/`。
