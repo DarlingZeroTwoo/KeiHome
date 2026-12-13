@@ -1,0 +1,71 @@
+# 桌面静置与抽屉关闭后的重绘
+
+## 触发条件与发布
+
+Home 1029 的当前测试包有 2045 个条目，217 个 manifest 的根 frameRate
+都是 0。20 个分层程序仍在 init、present 和 back_home_cancel 时先请求
+60 或 120 fps，再让唯一的 Lottie 播放器执行 goToAndStop(999)。
+停帧后不能依赖 complete 事件降频。持久实例在桌面静止时仍可驱动
+Ticker._tick → MamlViewState.invalidate → paint。临时计数构建在经典页
+观察到约 60 次/秒 _RustMamlPainter.paint，在抽屉模式首页约 540 次/秒。
+这是跨实例的调用次数，不等同于显示帧率。
+
+[LayerProgramIdleRate](../app/src/main/kotlin/os/kei/hyper/home/iconpack/LayerProgramIdleRate.kt)
+的第 4 版只为这种单播放器、无自动播放和循环、生命周期与命令完全匹配的
+程序把停帧触发器的请求改为 0。保留返回起始、播放、完成以及原始资源。
+同一包名和 Activity 别名可各有一份，20 份不代表 20 个应用。
+仍由「动态图标静止降帧」控制，默认关闭。开启后重新生成或重新导入到主题壁纸
+并应用。已导入 KeiHome 的原始包无需删除。旧的生成结果不会被后台直接改写。
+
+## 抽屉生命周期
+
+初次创建时日志可见 drawer_0 实例在 detectorVisible=false、
+businessVisible=true 时执行 initialResume。第一次打开并关闭后系统的
+visibilityDetector 会重新调整状态。修复作用于资源初始化与取消路径，
+不以 detectorVisible=false 单独阻断 resume，也不拦截全局 Ticker。
+这样保留过渡实例、日历、时钟、天气和小部件的更新权。
+
+换用实验包把 77 份日夜程序的 none 改为 DarkMode，或为未声明 updater 的
+程序添加 none，都没有消除抽屉首次打开前的每秒约 77 次对齐刷新。
+两种改动均未保留。77 次调用可合并到少量帧，不能等同于 77 fps。
+冷启动后首次开抽屉前的低频工作仍待处理。经典页冷启动还有独立的
+MAML 定时请求，滑到第二页再回来后才停，未确认具体组件归属。
+
+## 测量方法
+
+使用 [Perfetto 配置](../scripts/perfetto/launcher-folder.pbtxt)，将 duration_ms
+替换为 21000。开始约 0.5 秒后，经典模式左滑再回首页，抽屉模式上滑打开
+再返回。等待 16 秒重复相同操作。查询只统计第 4 至 17 秒。
+前后窗口都需要有 QueuePresentKHR，防止把丢失采样或桌面未响应视为成功。
+保持屏幕亮起并检查同一桌面进程和实际画面。
+
+```sh
+sed 's/duration_ms: 13000/duration_ms: 21000/' scripts/perfetto/launcher-folder.pbtxt |
+  adb -s "$SERIAL" shell perfetto --txt -c - -o /data/misc/perfetto-traces/kei-idle.trace
+adb -s "$SERIAL" pull /data/misc/perfetto-traces/kei-idle.trace "$OUT"
+trace_processor "$OUT" -q scripts/perfetto/launcher-idle.sql
+```
+
+pandora OS4.0.10.0 / Home 1029，同一临时 b1236 原生计数构建。
+原包与真实归一化器输出在本机临时替换后重启桌面，未走完整主题商店界面。
+按 UTF-8 比较所有条目名及解压内容，只有 20 个 manifest 改变。
+记录在本机 `.artifacts/idle/`。CPU 时间为线程被调度运行的总时长，
+不表示 GPU 耗时、电量或老机型的实际收益。
+
+| 记录 | 初始条件 | 前 / 后提交 | 中间提交 | UI ms | Raster ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Cbase | 原包，经典翻页返回 | 434 / 442 | 850 | 602.9 | 2101.9 |
+| Cfix | 修复包，切回经典后首次翻页 | 431 / 168 | 393 | 161.6 | 1057.8 |
+| Csteady | 修复包，相机返回后再次翻页 | 169 / 171 | 13 | 34.9 | 83.7 |
+| Dbase | 原包，打开抽屉再关闭 | 410 / 424 | 856 | 1449.6 | 5268.6 |
+| Dfix | 修复包，打开抽屉再关闭 | 111 / 115 | 1 | 10.4 | 7.1 |
+
+这些是单次观察。经典首次翻页与稳态结果分开，不能把两者的差值归因于图标修复。
+另一次仅观察冷启动后的首页，修复包在抽屉模式首次打开抽屉前仍有 15 次提交，
+经典模式仍有 782 次提交。关闭抽屉后重新打开、滚动和返回均可操作。
+相机返回 Dock 的录屏中可见镜头动画与落位。未逐一启动所有目标应用。
+
+本次实验包由 LayerProgramIdleRateTest.normalizesTheExplicitLocalArchive 输出。
+测试命令使用 KEIHOME_LOCAL_ICON_ARCHIVE 指定真实 ZIP，KEIHOME_IDLE_RATE_OUTPUT
+指定新文件，运行 `:app:testDebugUnitTest --tests '*LayerProgramIdleRateTest'`。
+正常安装包不包含计数线程、临时原生入口或直接写主题目录的测试步骤。
