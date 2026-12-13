@@ -248,7 +248,7 @@ GROUPS = {
         "os.kei.hyper.home.iconpack.NativeIconShapeCompletionDeviceTest",
         "os.kei.hyper.home.iconpack.SystemIconFallbackEdgeTest")),
     "hook-lifecycle": ("jvm", "API 102 hot reload, generation retirement and Bilibili cold-start state", (
-        "ModuleRetirementMaintenanceTest", "ModuleReloadStateTest", "ModuleGenerationTest",
+        "ModuleRetirementMaintenanceTest", "ModuleRetirementRecoveryTest", "ModuleReloadStateTest", "ModuleGenerationTest",
         "ReloadableRuntimeTest", "RetiredGenerationLedgerTest", "RestartableMonitorTest",
         "RetiringDisplayListenerExecutorTest", "IconRefreshHotReloadTest", "ConvertedIconReloadTest")),
     "monet": ("jvm", "Monet state machine, schemes, custom colors, palette JSON, masks, pipelines and transport", (

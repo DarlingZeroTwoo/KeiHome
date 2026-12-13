@@ -30,13 +30,14 @@ class ModuleGenerationTest {
     assertFalse(ownsReloadableJava("system", 10324))
   }
 
-  @Test fun retiredCollectionHintsCoverQuietAppHostsWithoutTouchingSystemServer() {
+  @Test fun retiredCollectionHintsCoverQuietAppHostsAndSystemServer() {
     for (process in listOf("com.android.systemui", "com.android.settings", "com.android.thememanager",
       "com.miui.securitycenter", "com.miui.securitycenter:ui", "com.android.intentresolver:chooser",
       "tv.danmaku.bili"))
       assertTrue(process, supportsRetiredCollectionHint(process))
-    for (process in listOf("", "system", "system_server"))
-      assertFalse(process, supportsRetiredCollectionHint(process))
+    for (process in listOf("system", "system_server"))
+      assertTrue(process, supportsRetiredCollectionHint(process))
+    assertFalse(supportsRetiredCollectionHint(""))
   }
 
   @Test fun transientRuntimeAuthorityFailureIsDetected() {

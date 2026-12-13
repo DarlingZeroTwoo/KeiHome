@@ -10,11 +10,13 @@ internal class ModuleReloadState(
   private val cleanup: (ClassLoader) -> String,
   private val report: (String) -> Unit,
   private val collectRetired: (() -> Unit)? = null,
+  private val nanoTime: () -> Long = System::nanoTime,
 ) {
   private var ledger = RetiredGenerationLedger.restore(null)
   @Volatile private var acceptedState: Array<Any?>? = null
   private val transferring = AtomicBoolean(false)
-  private val maintenance = ModuleRetirementMaintenance()
+  private var maintenance = ModuleRetirementMaintenance()
+  private var lastRecoveryNanos: Long? = null
   private var maintenanceStarted = false
 
   fun restore(saved: Any?): Any? {
@@ -40,22 +42,51 @@ internal class ModuleReloadState(
   private fun scheduleMaintenance() {
     if (maintenanceStarted) return
     maintenanceStarted = true
+    startSweep()
+  }
+
+  // Called with transfer admission held. Only replace a worker after its thread has exited.
+  // A refused reload has no successor to run adoption maintenance.
+  private fun recoverAtCapacity() {
+    if (collectRetired == null || ledger.pendingCount != RetiredGenerationLedger.MAX_PENDING) return
+    if (maintenance.isRunning()) return
+    val now = nanoTime()
+    lastRecoveryNanos?.let { if (now - it < RECOVERY_COOLDOWN_NANOS) return }
+    lastRecoveryNanos = now
+    maintenanceStarted = true
+    maintenance = ModuleRetirementMaintenance()
+    startSweep()
+  }
+
+  private fun startSweep() {
     val references = ledger.pendingReferences()
     if (references.isEmpty()) return
+    if (references.size == RetiredGenerationLedger.MAX_PENDING) lastRecoveryNanos = nanoTime()
     maintenance.startWithSettle { awaitSettle ->
-      for (reference in references) {
-        cleanRetiredLoader(reference)
-      }
-      if (collectRetired != null && ledger.needsCollection()) {
-        // Give the framework reload Binder frame and async hook neutralization a brief window to
-        // unwind so the just-retired ClassLoader is unreachable before hinting ART GC.
-        if (awaitSettle(COLLECTION_SETTLE_MILLIS) && ledger.needsCollection()) {
-          val before = ledger.pendingCount
-          collectRetired.invoke()
-          report("collection before=$before ${ledger.describe()}")
-        }
+      for (reference in references) cleanRetiredLoader(reference)
+      if (collectRetired == null || !ledger.needsCollection()) return@startWithSettle
+      // Never hold a retired loader on the caller's stack while asking ART to collect.
+      if (!awaitSettle(COLLECTION_SETTLE_MILLIS) || !ledger.needsCollection()) return@startWithSettle
+      requestCollection()
+      // Late unregister/binder callbacks can outlive the first collection. Only try again
+      // under pressure, and only if natural collection hasn't already made room.
+      if (ledger.pendingCount >= HIGH_WATER && awaitSettle(TAIL_DELAY_MILLIS) &&
+        ledger.pendingCount >= HIGH_WATER) {
+        for (reference in ledger.pendingReferences()) cleanRetiredLoader(reference)
+        if (ledger.pendingCount >= HIGH_WATER) requestCollection()
       }
     }
+  }
+
+  private fun requestCollection() {
+    val before = ledger.pendingCount
+    try {
+      collectRetired?.invoke()
+    } catch (failure: Exception) {
+      report("collection unavailable (${failure.javaClass.simpleName})")
+      return
+    }
+    report("collection before=$before ${ledger.describe()}")
   }
 
   private fun cleanRetiredLoader(reference: WeakReference<*>) {
@@ -86,13 +117,17 @@ internal class ModuleReloadState(
     publish: (Any?) -> Unit,
     stopOwner: ((Any?) -> Unit) -> Boolean,
   ): Boolean {
-    if (!maintenance.awaitStopped()) {
-      report("deferred: previous-generation maintenance still active")
-      return false
-    }
     acceptedState?.let { publish(it); return true }
     if (!ledger.canRetire()) {
-      report("deferred ${ledger.describe()}")
+      // A rapid retry must not cancel the only remaining chance to free a slot.
+      recoverAtCapacity()
+      if (!ledger.canRetire()) {
+        report("deferred ${ledger.describe()}")
+        return false
+      }
+    }
+    if (!maintenance.awaitStopped()) {
+      report("deferred: previous-generation maintenance still active")
       return false
     }
     val envelope = arrayOf<Any?>(MAGIC, null, ledger.snapshotWith(moduleLoader, label))
@@ -126,6 +161,9 @@ internal class ModuleReloadState(
 
   companion object {
     private const val MAGIC = "keihome.module-retirement.v1"
+    private const val HIGH_WATER = 12
+    private const val TAIL_DELAY_MILLIS = 2_000L
+    private const val RECOVERY_COOLDOWN_NANOS = 60_000_000_000L
     private const val COLLECTION_SETTLE_MILLIS = 250L
   }
 }
