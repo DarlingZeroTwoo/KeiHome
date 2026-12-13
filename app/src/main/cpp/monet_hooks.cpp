@@ -9,6 +9,7 @@
 #include "small_folder_material.h"
 #include "transition_blur.h"
 #include "carousel_idle.h"
+#include "maml_icon_update.h"
 #include "icon_dimming_hooks.h"
 #include "recents_white_backing_hooks.h"
 #include "recents_white_backing_profile.h"
@@ -121,6 +122,7 @@ bool InstallMonetHooksAtLibraryLoad(void* handle) {
     SmallFolderMaterial folder{};
     TransitionBlurSites blur{};
     CarouselIdleSites carousel{};
+    MamlIconUpdate iconUpdate{};
     const bool first_discovery =
             verified.valid && g_shared_discovery_attempted.exchange(1, std::memory_order_acq_rel) == 0;
     if (first_discovery) {
@@ -129,6 +131,7 @@ bool InstallMonetHooksAtLibraryLoad(void* handle) {
         ResolveSmallFolderMaterial(index, &folder);
         blur = ResolveTransitionBlur(index);
         carousel = ResolveCarouselIdle(index);
+        iconUpdate = ResolveMamlIconUpdate(index);
         LauncherLabelProfile state{};
         DockGlassRefreshProfile refresh{};
         const char* why = nullptr;
@@ -160,6 +163,7 @@ bool InstallMonetHooksAtLibraryLoad(void* handle) {
     if (first_discovery) {
         InstallTransitionBlur(verified.HighlightView(), blur);
         InstallCarouselIdle(verified.HighlightView(), carousel);
+        InstallMamlIconUpdate(verified.HighlightView(), iconUpdate);
     }
     if (highlight && folder.build) {
         const bool installed = InstallSmallFolderMaterial(verified.HighlightView(), folder);

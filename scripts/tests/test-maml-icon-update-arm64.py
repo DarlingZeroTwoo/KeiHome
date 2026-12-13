@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Exercise the two AOT update calls using the built ARM64 object and Unicorn."""
+
+import struct
+import subprocess
+import tempfile
+from pathlib import Path
+
+import unicorn as uc
+from unicorn import arm64_const as arm
+
+obj = max(Path("app/.cxx").rglob("maml_icon_update.S.o"), key=lambda p: p.stat().st_mtime)
+offsets = {
+    line.split()[2]: int(line.split()[0], 16)
+    for line in subprocess.check_output(["llvm-nm", str(obj)], text=True).splitlines()
+    if " kh_update_" in line
+}
+with tempfile.TemporaryDirectory() as directory:
+    raw = Path(directory) / "reuse"
+    subprocess.run(
+        ["llvm-objcopy", "--dump-section", f".rodata.maml_icon_update={raw}", str(obj)],
+        check=True,
+    )
+    code = raw.read_bytes()
+
+base = 0x10000
+heap = 0x100000000
+null, state, widget, proxy, weak = (heap + n for n in (0x20001, 0x21001, 0x22001, 0x23001, 0x24001))
+
+
+def pointer(vm, owner, offset, value):
+    vm.mem_write(owner + offset, struct.pack("<I", value & 0xFFFFFFFF))
+
+
+def exercise(clock=False, old=False, expected_hit=False, **changes):
+    vm = uc.Uc(uc.UC_ARCH_ARM64, uc.UC_MODE_ARM)
+    vm.mem_map(base, 0x2000)
+    vm.mem_map(heap + 0x20000, 0x6000)
+    vm.mem_write(base, code)
+    timer = 0x3B if old else 0x3F
+    vm.mem_write(base + offsets["kh_update_clock"], struct.pack("<I", 0xB8400030 | timer << 12))
+    pointer(vm, state, 11, changes.get("widget", widget))
+    pointer(vm, state, 31, changes.get("proxy", proxy))
+    pointer(vm, proxy, 19, changes.get("weak", weak))
+    pointer(vm, weak, 7, changes.get("target", state))
+    pointer(vm, proxy, 15, changes.get("flag", null + 48))
+    pointer(vm, widget, 51, changes.get("is_clock", null + 48))
+    # Poison the other layout so using a fixed timer offset always fails.
+    pointer(vm, state, 0x3F if old else 0x3B, weak)
+    pointer(vm, state, timer, changes.get("timer", null))
+    before = vm.mem_read(heap + 0x20000, 0x6000)
+    registers = {1: state, 15: 0x1870, 22: null, 28: 1, 29: 0x1790, 30: base + 0x800}
+    for i, value in registers.items():
+        vm.reg_write(getattr(arm, f"UC_ARM64_REG_X{i}"), value)
+    entry = offsets["kh_update_clock" if clock else "kh_update_proxy"]
+    fallback = offsets["kh_update_refresh" if clock else "kh_update_sync"]
+    end = registers[30] if expected_hit else base + fallback
+    vm.emu_start(base + entry, end, count=40)
+    assert vm.reg_read(arm.UC_ARM64_REG_PC) == end
+    if expected_hit:
+        assert vm.reg_read(arm.UC_ARM64_REG_X0) == null
+    for i, value in registers.items():
+        assert vm.reg_read(getattr(arm, f"UC_ARM64_REG_X{i}")) == value
+    assert vm.mem_read(heap + 0x20000, 0x6000) == before
+
+
+exercise(expected_hit=True)
+for key in ("widget", "proxy", "weak", "target", "flag"):
+    exercise(**{key: null})
+exercise(target=widget)
+exercise(flag=null + 32)
+for legacy in (False, True):
+    exercise(clock=True, old=legacy, expected_hit=True)
+    exercise(clock=True, old=legacy, timer=proxy)
+    exercise(clock=True, old=legacy, is_clock=null + 32)
+    exercise(clock=True, old=legacy, is_clock=null)
+    exercise(clock=True, old=legacy, widget=null)
+print("MAML update guards passed")

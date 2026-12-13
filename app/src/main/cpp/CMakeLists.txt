@@ -20,6 +20,9 @@ add_library(keihome_hyos_lsp SHARED
     carousel_idle_profile.cpp
     carousel_idle.cpp
     carousel_idle.S
+    maml_icon_update_profile.cpp
+    maml_icon_update.cpp
+    maml_icon_update.S
     transition_blur.S
     small_folder_material.cpp
     small_folder_material_bridge.S
