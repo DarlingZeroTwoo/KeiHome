@@ -400,7 +400,9 @@ as the explicit quiet base. It only replaces absent or simple inactive
 plate programs. Preserve quiet PNGs, animated foregrounds, time programs
 and more complex authored modes. Never activate dormant code to obtain a
 fallback. Use an identical sibling image when possible. The native source
-revision `quiet-plate-1` requests regeneration of affected archives.
+revision `quiet-plate-2` requests regeneration of affected archives. Generated
+PNG plates opt out of minute updates with `useVariableUpdater="none"`. Keep
+the authored foreground, day/night selectors and their update subscriptions intact.
 Regenerate in Themes from the stored pack. No redownload is needed.
 
 The b1226 test kept Home PID 23557 through a background light/dark cycle,
