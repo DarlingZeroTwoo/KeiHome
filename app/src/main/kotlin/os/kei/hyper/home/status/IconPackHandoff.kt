@@ -71,6 +71,7 @@ import os.kei.hyper.home.iconpack.PreservedIconResources
 internal data class IconPackHandoff(
   val token: String, val file: File, val sourceId: String, val title: String,
   val convertedOrigin: String? = null,
+  val singleEditReused: Boolean = false,
 )
 
 internal object IconPackHandoffs {
@@ -375,13 +376,16 @@ internal object IconPackHandoffs {
             ).mapNotNull { it.activityInfo?.name }
           val incremental = if (
             edits.size == 1 && custom.selections.size == 1 && isNative && pack.source is IconPackSource.Imported &&
-            !runMonet && !effectiveDimming.enabled && !installedOnly &&
+            !runMonet &&
             colorOsFallback == null && pack.colorOsProfile == null && (effectiveFallback == null || effectiveFallback == SystemIconFallback.DEFAULT) &&
-            extraIcons.isEmpty() && preserved.isEmpty() && baseIconsFile.length() <= 128L * 1024 * 1024
+            preserved.isEmpty() && baseIconsFile.length() <= 128L * 1024 * 1024
           ) {
             val pkg = edits.single()
             val classes = try { launcherClasses(pkg) } catch (_: SecurityException) { emptyList() }
-            if (classes.isEmpty()) null else {
+            val resources = custom.resources.getValue(pkg)
+            // A dimmed selector can have different PNGs and a different path set. Only
+            // reuse edits exempt from dimming under the same policy as the full writer.
+            if (classes.isEmpty() || effectiveDimming.shouldDim(customResourcesHaveDistinctDark(resources))) null else {
               val names = CustomIconResources.nativeNames(pkg, targets, classes)
               val installed = context.packageManager.getInstalledApplications(
                 android.content.pm.PackageManager.ApplicationInfoFlags.of(0)
@@ -395,7 +399,8 @@ internal object IconPackHandoffs {
               }
               val key = AdaptivePublication.fingerprint(
                 installed, systemAppNameMatching.toString(),
-                "adaptive-v1", os.kei.hyper.home.BuildConfig.VERSION_CODE.toString(),
+                "adaptive-v2", installedOnly.toString(), effectiveDimming.toString(),
+                extraIcons.sorted().joinToString("\n"), effectiveFallback.toString(), pack.displayName, os.kei.hyper.home.BuildConfig.VERSION_CODE.toString(),
                 IconBuildInventory.sourceIdentity(pack), sha256(baseIconsFile) { caller.ensureActive() },
                 targets.joinToString("\n") { it.flattened }, names.sorted().joinToString("\n"),
                 iconMask.identity, mappings.bits.toString(), systemFallback.toString(), extraIconStyle.name,
@@ -403,7 +408,7 @@ internal object IconPackHandoffs {
                 context.resources.configuration.toString(), pkg,
               )
               AdaptivePublication(context.cacheDir, key, custom.selections.single(),
-                CustomIconResources.retarget(custom.resources.getValue(pkg), names), repository.archiveLimits)
+                CustomIconResources.retarget(resources, names), repository.archiveLimits)
             }
           } else null
           val reused = incremental?.patch(publishedIcons) { caller.ensureActive() } == true
@@ -978,7 +983,7 @@ internal object IconPackHandoffs {
             "(mask=${maskMs}ms monet=${monetMs}ms rawWrite=${rawWriteMs}ms mtz=${mtzMs}ms validate=${validateMs}ms)"
           val _ = runCatching { android.util.Log.i("KeiHomePackImport", summary) }
           val _ = runCatching { AppLogStore.record(context, AppLogStore.Level.INFO, summary) }
-          return@withContext IconPackHandoff(token, target, pack.id, pack.displayName, convertedOrigin)
+          return@withContext IconPackHandoff(token, target, pack.id, pack.displayName, convertedOrigin, singleEditReused = reused)
         } finally { publishedIcons.delete() }
       }
     } catch (failure: Throwable) {

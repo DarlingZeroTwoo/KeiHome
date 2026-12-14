@@ -27,6 +27,18 @@ class AdaptivePublicationTest {
     assertNotEquals(AdaptivePublication.fingerprint("abc", "d"), AdaptivePublication.fingerprint("ab", "cd"))
   }
 
+  @Test fun onlyUnrelatedProvenanceCanSurviveAnEdit() {
+    val other = MappingProvenance.Snapshot(shieldedOriginal = setOf("another.app"),
+      shieldedAuthored = setOf("other.app#foreign.Class"), extraApplied = setOf("extra.app"))
+    fun safe(proof: MappingProvenance.Snapshot) = AdaptivePublication.independentOwners(pkg, names, proof)
+    assertTrue(safe(other))
+    for (owner in names + setOf("$pkg#foreign.Class", "other.app#$pkg.MainActivity")) {
+      assertFalse(safe(other.copy(shieldedOriginal = setOf(owner))))
+      assertFalse(safe(other.copy(shieldedAuthored = setOf(owner))))
+      assertFalse(safe(other.copy(extraApplied = setOf(owner))))
+    }
+  }
+
   @Test fun compareWithFullArchiveOnTwoSavedEdits() {
     val source = System.getenv("KEIHOME_LOCAL_ICON_ARCHIVE")?.let(::File)
     val from = System.getenv("KEIHOME_EDIT_ARCHIVE")?.let(::File)
@@ -81,6 +93,7 @@ class AdaptivePublicationTest {
         schemaVersion = IconGenerationManifest.CURRENT_SCHEMA,
       ).encode(),
       MappingProvenance.PATH to MappingProvenance.encode(MappingProvenance.Snapshot(
+        shieldedOriginal = setOf("other.app"), extraApplied = setOf("extra.app"),
         customApplied = names, shapedNames = names, customDigests = mapOf(pkg to item.digest))),
     )
     val file = temp.newFile()

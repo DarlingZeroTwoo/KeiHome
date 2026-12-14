@@ -1,0 +1,117 @@
+package os.kei.hyper.home.status
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import android.os.Process
+import android.os.SystemClock
+import android.os.UserManager
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Assume.assumeNotNull
+import org.junit.Test
+import os.kei.hyper.home.data.*
+import os.kei.hyper.home.iconpack.*
+
+/** Opt-in, preparation only. Never import the MTZ or edit the user's selection store. */
+class AdaptivePublicationDeviceTest {
+  @Test fun repeatedEditMatchesIndependentFullPublication() {
+    val source = InstrumentationRegistry.getArguments().getString("adaptiveSource")
+    assumeNotNull(source)
+    val app = InstrumentationRegistry.getInstrumentation().targetContext
+    val root = Files.createTempDirectory(app.cacheDir.toPath(), "adaptive-comparison").toFile()
+    val prefName = root.name
+    val isolated = object : ContextWrapper(app) {
+      override fun getCacheDir() = root
+      override fun getFilesDir() = root
+      override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+        super.getSharedPreferences(if (name == "custom_icons_v1") prefName else name, mode)
+    }
+    val original = CustomIconStore.selections(app)
+    val previews = IconPackPreviewRepository(app)
+    try {
+      runBlocking {
+        val repository = IconPackRepository(app)
+        val pack = repository.listImported().packs.single {
+          (it.source as? IconPackSource.Imported)?.record?.nativeIconsSha256 == source
+        }
+        val prefs = AppPreferences.get(app).state.value
+        val user = requireNotNull(app.getSystemService(UserManager::class.java))
+          .getSerialNumberForUser(Process.myUserHandle())
+        val target = InstalledIconCapability("Self", app.packageName, user, true,
+          IconCapabilityStatus.UNKNOWN, IconCapabilityStatus.UNKNOWN)
+        val renderer = IconPreviewRepository(app)
+        suspend fun edit(percent: Int) {
+          val edit = AdaptiveEdit(AdaptiveShape.CIRCLE, percent)
+          val preview = requireNotNull(renderer.edited(target, edit))
+          CustomIconStore.editAdaptive(isolated, target.packageName, "Self", "Preview",
+            CustomIconStore.selections(isolated).singleOrNull(), edit,
+            adaptiveEditResources(requireNotNull(preview.light), requireNotNull(preview.dark)))
+        }
+        suspend fun publish(hit: Boolean): Map<String, String> {
+          val start = SystemClock.elapsedRealtime()
+          val handoff = IconPackHandoffs.prepare(
+            isolated, repository, previews, pack, iconPackTargets(app), prefs.iconPackAppearance,
+            systemFallback = prefs.nativeSystemIconFallback,
+            systemAppNameMatching = prefs.systemAppNameMatching,
+            colorOsForOtherPacks = prefs.colorOsForOtherPacks,
+            installedOnly = prefs.installedIconsOnly,
+            iconMaskMode = prefs.iconMaskMode, recommendedMappings = prefs.recommendedIconMappings,
+            monetUnadaptedIcons = prefs.monetUnadaptedIcons,
+            monetFullBleedIconPadding = prefs.monetFullBleedIconPadding,
+            darkIconDimming = prefs.darkIconDimmingConfig, dynamicIconIdleRate = prefs.dynamicIconIdleRate,
+          )
+          val elapsed = SystemClock.elapsedRealtime() - start
+          assertEquals("Adaptive archive reuse", hit, handoff.singleEditReused)
+          val icons = File(root, "comparison.zip")
+          ZipFile(handoff.file).use { mtz ->
+            mtz.getInputStream(mtz.getEntry("icons")).use { input ->
+              icons.outputStream().use { input.copyTo(it) }
+            }
+          }
+          assertTrue(handoff.file.delete())
+          val entries = ZipFile(icons).use { zip ->
+            val digests = mutableMapOf<String, String>()
+            val hash = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(65536)
+            for (entry in zip.entries()) {
+              zip.getInputStream(entry).use { stream ->
+                while (true) {
+                  val count = stream.read(buffer)
+                  if (count == -1) break
+                  hash.update(buffer, 0, count)
+                }
+              }
+              assertNull(digests.put(entry.name, hash.digest().toHexString()))
+            }
+            digests
+          }
+          android.util.Log.i("KeiHomeAdaptiveTest", "hit=$hit elapsedMs=$elapsed entries=${entries.size} " +
+            "installedOnly=${prefs.installedIconsOnly} extras=${prefs.extraIconPackages.size} " +
+            "dimming=${prefs.darkIconDimmingConfig}")
+          return entries
+        }
+        edit(79)
+        val first = publish(false)
+        edit(108)
+        val second = publish(true)
+        assertNotEquals(first["res/drawable-xxhdpi/${app.packageName}.png"],
+          second["res/drawable-xxhdpi/${app.packageName}.png"])
+        assertTrue(File(root, "adaptive-base.zip").delete())
+        val reference = publish(false)
+        assertEquals(reference.keys, second.keys)
+        for ((name, digest) in reference) assertEquals(name, digest, second[name])
+      }
+    } finally {
+      previews.clear()
+      app.deleteSharedPreferences(prefName)
+      root.deleteRecursively()
+      assertEquals(original, CustomIconStore.selections(app))
+    }
+  }
+}

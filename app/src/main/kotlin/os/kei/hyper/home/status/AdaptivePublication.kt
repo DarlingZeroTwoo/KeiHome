@@ -41,8 +41,7 @@ internal class AdaptivePublication(
         val pkg = selection.packageName
         if (generation.schemaVersion != IconGenerationManifest.CURRENT_SCHEMA || generation.colorOsPackages.isNotEmpty() || generation.customIconIdentity == null ||
           provenance.shapedNames != names || provenance.customApplied != names || provenance.customDigests.keys != setOf(pkg) ||
-          provenance.dynamicPorted.isNotEmpty() || provenance.shieldedOriginal.isNotEmpty() ||
-          provenance.shieldedAuthored.isNotEmpty() || provenance.extraApplied.isNotEmpty()) return false
+          provenance.dynamicPorted.isNotEmpty() || !independentOwners(pkg, names, provenance)) return false
         val old = archive.entries().asSequence().map { it.name }.filter { NativeArchivePaths.owner(it) in names }.toSet()
         if (old != replacements.keys) return false
         replacements + mapOf(
@@ -84,6 +83,16 @@ internal class AdaptivePublication(
   companion object {
     private val lock = Any()
     private const val MAX_CACHE_BYTES = 128L * 1024 * 1024
+
+    // Shielding copies a package root to qualified aliases (and vice versa). Reject
+    // any such dependency on our edit, but keep other packages' provenance intact.
+    internal fun independentOwners(pkg: String, names: Set<String>, snapshot: MappingProvenance.Snapshot): Boolean {
+      fun overlaps(owner: String) = owner in names || owner.substringBefore('#') == pkg ||
+        owner.substringAfter('#') in names
+      return pkg in names && snapshot.shieldedOriginal.none(::overlaps) &&
+        snapshot.shieldedAuthored.none(::overlaps) && snapshot.extraApplied.none(::overlaps) &&
+        snapshot.mappedRules.keys.none(::overlaps)
+    }
 
     fun fingerprint(vararg values: String): String {
       val hash = MessageDigest.getInstance("SHA-256")
