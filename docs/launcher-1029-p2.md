@@ -100,7 +100,7 @@ python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inp
 和更新回调。Dock 主题图通过 `HotseatThemeBackgroundData.parse` 解码
 九宫格，更新时发布新数据，旧图经 `_disposeAfterFrame` 等待帧结束。
 实验叠加玻璃时要沿用这套所有权；不能缓存已归还的旧图。当前 Pandora
-主题没有单独的 com.miui.home 资源，三份手头 MTZ 也未发现明确以 Dock
+主题没有单独的 com.miui.home 资源，最初三份 MTZ 也未发现明确以 Dock
 或 Hotseat 命名的背景条目，尚不能据此验证真机九宫格拉伸。
 
 应用标题的 `IconTitleColorController._reload` 读取主题颜色并更新
@@ -125,8 +125,8 @@ ValueNotifier。文件夹标题有单独的 `_folderTitleTextStyle` 和网格字
 ### Dock 和 RemoteCompose 生命周期补测
 
 在同一份 1029 libapp.so 上运行以下命令。分支检查需要 Unicorn 和保留嵌入
-符号的原始 ARM64 镜像，变异只作用于内存副本。共确认 40 个入口及其调用
-关系，拒绝 18 组变异，执行 63 个分支场景，包含上文的基础用例。
+符号的原始 ARM64 镜像，变异只作用于内存副本。加入 Dock 样本后确认 43 个入口及其
+调用关系，拒绝 21 组变异，执行 110 个分支场景，其中 16 个来自四份外部图片。
 
 ```sh
 python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inputs/launchers/1029/libapp.so
@@ -146,7 +146,7 @@ test_glass_scope，分别通过 4457、1692、630、593 项。1029 结构解析�
 `glass_child=1`，结构与拒绝用例通过 129 项。这些检查不能判断实际的主题图
 与玻璃前后关系、透明度或渲染开销。
 
-现有三份 MTZ 的 com.miui.home 均为空归档，两个 ZIP 也没有
+最初三份 MTZ 的 com.miui.home 均为空归档，两个 ZIP 也没有
 `hotseat_background.9.png` 或 `hotseat_background.png`。Pandora 的活动主题
 未提供 com.miui.home，缓存中的五个 mrc 文件均为空。当前桌面组件记录、
 缓存和布局未能证实有 RemoteCompose 实例。MAML 不计为该引擎的样本。
@@ -154,3 +154,36 @@ test_glass_scope，分别通过 4457、1692、630、593 项。1029 结构解析�
 动态组件确实进入 Player 或 Document 路径，再按上表做对照。
 原始回执在 `.artifacts/continue1214/` 下的 branches.json、dock.log
 及各项 dock-*.json。
+
+
+#### 直接检查主题 Dock 资源
+
+用 `--dock-mtz` 读取嵌套的 `com.miui.home` ZIP。仅匹配 `res/drawable*/hotseat_background.9.png`
+及其 `nightmode/` 版本，检查条目大小、重名、PNG 校验和、编译分割点数量与范围。
+全程在内存中读取选中条目，不安装主题。`--dock-png` 可单独传入已取得的编译资源。
+
+```sh
+python3 -B scripts/tests/test_launcher_dock_fixture.py
+python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inputs/launchers/1029/libapp.so \
+  --dock-mtz "$SAMPLES/hyper-glass.mtz" \
+  --dock-png "$SAMPLES/miuiandroid-0-drawable-hdpi.9.png" \
+  --dock-png "$SAMPLES/miuiandroid-0-drawable-xhdpi.9.png"
+```
+
+- oxfury 的 [Hyper Glass](https://www.miuithemer.com/themes/hyper-glass-hyperos-theme-for-xiaomi-and-redmi-phones/)
+  与[归档清单](https://github.com/AndreBFarias/Dracula_Hyper-OS3/blob/d6445f174e62cad504bbc76621131d9f4afc8bed/docs/HYPER_GLASS_SPEC.md)
+  的 SHA-256 `e6d712e294a888c7491e7752699305c8e397401fc674f08bc69c3f42f2b35f71` 一致。
+  日夜 xxhdpi 图均为 1080×288，分割矩形 `[581,127,582,128]`，左右各 140，上下各 34。
+  原图 alpha 范围 0–153，中心 51。两份 PNG 内容相同，不能用来判断换图是否及时。
+- [miuiandroid 的 MIUI 4.0 Black Android 1089](https://github.com/miuiandroid/MIUI-V4-Theme-XML/blob/9a71486cdd97be13ea0b27052ee5a6bc278a739a/MIUI-4.0-Black-Android-1089.mtz)
+  提供 3×107、3×160 两张完全透明的图，拉伸区均在最底一行。
+
+脚本用原始 `npTc` 字节执行 1029 `decodeNinePatchChunk` 中读取分割点和边距的指令，
+在托管对象分配边界分段执行矩形校验和 `_buildImage`。正密度时先取基准倍率乘以
+`3 / systemDensity`，非正密度保留基准。存在拉伸区时每个轴还须容纳两侧固定边距和
+至少一个拉伸像素。Hyper Glass 在 360×96、320×128 和 720×76 三组目标下分别得到
+3、3.375 和约 3.789。原始记录在 `.artifacts/continue1214/multi/dock-mtz.json`，
+`SAMPLES` 指向相邻的 `samples` 目录。四组读取回归覆盖日夜异图、重复路径、过大条目及损坏分割数据。
+
+[主题图和 Glass 的子项顺序](dock-glass-refresh.md#themed-hotseat)已单独验证。
+本次没有在用户设备加载第三方主题，叠加后的图层效果、深浅异图切换、锁屏往返与 Pad 仍待实测。

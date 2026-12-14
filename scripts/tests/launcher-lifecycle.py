@@ -17,10 +17,15 @@ ROLES = {
         "IconCacheV2.evictDesktopMonochrome", "ShortcutInfoModel.setDrawableHandle",
         "ListNotifierMixin._notifyIdUpdate"],
     "HotseatThemeBackground.update": [
-        "HotseatThemeBackgroundData.parse", "Image.dispose", "RxObjectMixin.value=", "HotseatThemeBackground._disposeAfterFrame"],
+        "_loadBytes", "HotseatThemeBackgroundData.parse", "Image.dispose", "RxObjectMixin.value=",
+        "HotseatThemeBackground._disposeAfterFrame"],
+    "_loadBytes": ["ThemeResourcesSystem._seedInitialNightMode", "ThemeChangeSignals._subscribeConfigStream",
+                   "ThemeResourcesSystem.getResBitmap"],
     "HotseatThemeBackgroundData.parse": [
         "decodeNinePatchChunk", "HotseatThemeBackgroundData._sliceFromChunk", "Image.dispose"],
-    "HotseatThemeBackgroundData._sliceFromChunk": ["NinePatchChunk.isDegenerate"],
+    "HotseatThemeBackgroundData._sliceFromChunk": ["NinePatchChunk.isDegenerate", "List.last"],
+    "HotseatThemeBackgroundWidget._buildAligned": ["OffsetBase.isFinite", "HotseatThemeBackgroundWidget._buildImage"],
+    "HotseatThemeBackgroundWidget._buildImage": ["OffsetBase.isFinite", "DeviceConfig.systemDensity"],
     "ViewWidgetConverter.releaseRemoteComposeForTeardown": [
         "ViewWidgetConverter.clearRemoteComposeStateUpdater", "ViewWidgetConverter.clearRcClickResponses"],
     "_RemoteComposePlayerViewState.didUpdateWidget": [
@@ -131,15 +136,24 @@ if __name__ == "__main__":
     parser.add_argument("library", type=Path)
     parser.add_argument("--negative", action="store_true", help="exercise rejection paths on an in-memory copy")
     parser.add_argument("--branches", action="store_true", help="execute selected 1029 branches with Unicorn")
+    parser.add_argument("--dock-png", type=Path, action="append", default=[],
+                        help="also check a compiled hotseat_background.9.png (repeat for each density or mode)")
+    parser.add_argument("--dock-mtz", type=Path, action="append", default=[],
+                        help="check compiled day/night hotseat images in the com.miui.home archive")
     args = parser.parse_args()
+    if (args.dock_png or args.dock_mtz) and not args.branches:
+        parser.error("Dock fixtures require --branches")
     image = Image(args.library)
     report = inspect(image)
     if args.negative:
         for owner, offset in (("RemoteComposeFrameDriver.clampNextFrame", None),
                               ("IconPackageRefresher.refreshPackageIcons", None),
+                              ("_loadBytes", None),
                               ("HotseatThemeBackgroundData.parse", None),
                               ("HotseatThemeBackground._disposeAfterFrame", None),
                               ("HotseatThemeBackgroundData._sliceFromChunk", None),
+                              ("HotseatThemeBackgroundWidget._buildAligned", None),
+                              ("HotseatThemeBackgroundWidget._buildImage", None),
                               ("_RemoteComposePlayerViewState.didUpdateWidget", None),
                               ("_RemoteComposePlayerViewState.dispose", None),
                               ("ViewWidgetConverter.releaseRemoteComposeForTeardown", None),
@@ -170,5 +184,6 @@ if __name__ == "__main__":
                     image.mapped[pc:pc + 4] = word
     if args.branches:
         from launcher_lifecycle_arm64 import exercise
-        report["branches"] = exercise(image, report)
+        from launcher_dock_fixture import read_patches
+        report["branches"] = exercise(image, report, read_patches(args.dock_png, args.dock_mtz))
     print(json.dumps(report, indent=2))
