@@ -59,6 +59,13 @@ public final class RemoteComposeSamples {
         final List<Float> rotations = new ArrayList<>();
         final List<Float> arcs = new ArrayList<>();
         int bitmaps;
+        // This fixture translates each particle before drawing its local 50 x 50 bitmap.
+        final List<Float> particleY = new ArrayList<>();
+        float translationY;
+        @Override public void matrixTranslate(float x, float y) {
+            if (y != 0f) translationY = y;
+            super.matrixTranslate(x, y);
+        }
 
         Trace(Context context, CoreDocument doc) { super(context, doc.getWidth(), doc.getHeight()); }
         @Override public void matrixRotate(float angle, float x, float y) {
@@ -68,7 +75,11 @@ public final class RemoteComposeSamples {
         @Override public void drawArc(float l, float t, float r, float b, float start, float sweep) {
             arcs.add(sweep);
         }
-        @Override public void drawBitmap(int id, float l, float t, float r, float b) { bitmaps++; }
+        @Override public void drawBitmap(int id, float l, float t, float r, float b) {
+            particleY.add(translationY);
+            translationY = 0f;
+            bitmaps++;
+        }
     }
 
     private static final class Player {
@@ -102,6 +113,8 @@ public final class RemoteComposeSamples {
             trace.rotations.clear();
             trace.arcs.clear();
             trace.bitmaps = 0;
+            trace.particleY.clear();
+            trace.translationY = 0f;
             doc.paint(context, Theme.UNSPECIFIED);
             return switch (name) {
                 case CLOCK -> trace.rotations.get(2);
@@ -116,6 +129,25 @@ public final class RemoteComposeSamples {
     private static void check(float actual, float expected) {
         if (!Float.isFinite(actual) || Math.abs(actual - expected) > 0.001f) {
             throw new AssertionError(actual + " expected " + expected);
+        }
+    }
+
+    // Compare each particle with itself. The two instances have independent random seeds.
+    private static void checkParticleMotion(Player player, boolean skipFrames) {
+        player.context.setAnimationEnabled(true);
+        if (skipFrames) player.update(player.clock.now + 2000, 0);
+        for (int elapsed : skipFrames ? List.of(16, 0, 32) : List.of(0, 16, 32)) {
+            var before = List.copyOf(player.trace.particleY);
+            player.clock.now += 16;
+            player.context.loadFloat(RemoteContext.ID_ANIMATION_DELTA_TIME, elapsed / 1000f);
+            check(player.paint(), 100f);
+            int matching = 0;
+            for (int i = 0; i < before.size(); i++) {
+                float dy = player.trace.particleY.get(i) - before.get(i);
+                if (Math.abs(dy - elapsed * (100 + 5 * i) / 1000f) < 0.001f) matching++;
+            }
+            // The first 48 ms keep all particles clear of the respawn boundary.
+            if (matching != 100) throw new AssertionError(elapsed + "ms: " + matching + " matching particles");
         }
     }
 
@@ -146,7 +178,11 @@ public final class RemoteComposeSamples {
                 check(values.get(1), 144f);
                 check(resumed, 171f);
             }
-            case PARTICLES -> check(resumed, 100f);
+            case PARTICLES -> {
+                check(resumed, 100f);
+                checkParticleMotion(reference, false);
+                checkParticleMotion(hidden, true);
+            }
         }
         return "{\"name\":\"" + name + "\",\"sha256\":\"" + digest + "\",\"size\":[" + reference.doc.getWidth()
                 + "," + reference.doc.getHeight() + "],\"listeners\":" + context.ids + ",\"times_ms\":" + TIMES
