@@ -10,6 +10,7 @@ import os.kei.hyper.home.data.IconCapabilityStatus
 import os.kei.hyper.home.data.InstalledIconCapability
 import os.kei.hyper.home.data.SystemIconFallback
 import os.kei.hyper.home.iconpack.CustomIconSelection
+import os.kei.hyper.home.iconpack.CustomIconSnapshot
 import os.kei.hyper.home.iconpack.ExtraIcon
 import os.kei.hyper.home.iconpack.IconGenerationManifest
 import os.kei.hyper.home.iconpack.IconMappingRule
@@ -28,8 +29,9 @@ class AppIconProvenanceTest {
       "Original", "CIRCLE:79", "choice", "a".repeat(64), 42)
     val refresh = AppliedEditRefresh(item, 0, "before")
     val result = os.kei.hyper.home.status.NativeIconImportReport("request", 0, "source", "IMPORTED", "local")
-    val current = browserSource(listOf(pkg), generation = IconGenerationManifest(customIconIdentity = "b".repeat(64)))
-      .copy(mappingProvenancePresent = true, customDigests = mapOf(pkg to item.digest),
+    val digests = mapOf(pkg to item.digest)
+    val current = browserSource(listOf(pkg), generation = IconGenerationManifest(customIconIdentity = CustomIconSnapshot.identityFor(digests)))
+      .copy(mappingProvenancePresent = true, customDigests = digests,
         customAppliedNames = setOf(pkg), shapedNames = setOf(pkg))
     fun matches(target: AppliedEditRefresh = refresh, source: IconBrowserSource? = current,
       receipt: os.kei.hyper.home.status.NativeIconImportReport? = result) =
@@ -46,6 +48,11 @@ class AppIconProvenanceTest {
     assertFalse(matches(source = current.copy(generation = null)))
     val generation = requireNotNull(current.generation)
     assertFalse(matches(source = current.copy(generation = generation.copy(customIconIdentity = null))))
+    val multiple = digests + ("os.test.b" to "b".repeat(64))
+    val withSecond = current.copy(generation = generation.copy(customIconIdentity = CustomIconSnapshot.identityFor(multiple)))
+    assertFalse(matches(source = withSecond))
+    assertFalse(matches(source = current.copy(customDigests = multiple)))
+    assertTrue(matches(source = withSecond.copy(customDigests = multiple)))
     assertFalse(matches(source = current.copy(generation = generation.copy(preservedIconPackages = setOf(pkg)))))
     assertTrue(matches(source = current.copy(nativeNames = setOf(pkg),
       generation = generation.copy(preservedIconPackages = setOf("os.test.b")))))
@@ -64,7 +71,7 @@ class AppIconProvenanceTest {
     val a = CustomIconSelection("os.test.a", "A", "id", "source", "art", "token", "a".repeat(64), 42)
     val b = a.copy(packageName = "os.test.b", digest = "b".repeat(64))
     val choices = listOf(a, b)
-    val snapshot = os.kei.hyper.home.iconpack.CustomIconSnapshot(choices, emptyMap())
+    val snapshot = CustomIconSnapshot(choices, emptyMap())
     val edited = listOf(a, b.copy(digest = "c".repeat(64)))
     val digests = choices.associate { it.packageName to it.digest }
     assertEquals(mapOf(a.packageName to a), verifiedCustomSelections(snapshot.identity, digests, edited))

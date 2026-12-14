@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import os.kei.hyper.home.iconpack.AdaptiveEdit
 import os.kei.hyper.home.iconpack.CustomIconSelection
+import os.kei.hyper.home.iconpack.CustomIconSnapshot
 import os.kei.hyper.home.iconpack.CustomIconStore
 import os.kei.hyper.home.status.IconPackImportProtocol
 import os.kei.hyper.home.status.NativeIconImportReport
@@ -39,7 +40,8 @@ internal data class AppliedEditRefresh(
     return serial >= 0 && token.isNotBlank() &&
       receipt?.imported == true && receipt.token == token && receipt.userId == user &&
       receipt.localId == activeId && previewKey != previousRevision &&
-      source != null && source.revision == previewKey && source.confirmsEdit(selection)
+      source != null && source.revision == previewKey && source.confirmsEdit(selection) &&
+      source.generation?.customIconIdentity == CustomIconSnapshot.identityFor(source.customDigests)
   }
 
   suspend fun dispatchOnce(
