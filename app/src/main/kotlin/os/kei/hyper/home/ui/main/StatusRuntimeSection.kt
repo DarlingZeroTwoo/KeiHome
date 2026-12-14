@@ -46,6 +46,7 @@ import os.kei.hyper.home.status.RuntimeStatusUiState
 import os.kei.hyper.home.ui.components.Os4AnimatedVisibility
 import os.kei.hyper.home.ui.components.Os4DialogButton
 import os.kei.hyper.home.ui.components.Os4IconBadge
+import os.kei.hyper.home.ui.components.Os4RefreshIconButton
 import os.kei.hyper.home.ui.theme.LocalKeiHomeDarkTheme
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
@@ -111,7 +112,15 @@ internal fun RuntimeStatusSection(
       }
     }
   }
-  RuntimeStatusCard(framework, native, activation, reloadingTargets, onReloadTarget)
+  RuntimeStatusCard(
+    state = framework,
+    runtime = native,
+    activation = activation,
+    reloadingTargets = reloadingTargets,
+    onReloadTarget = onReloadTarget,
+    refreshing = framework.checking || current.checking,
+    onRefresh = onRefresh,
+  )
 }
 
 @Composable
@@ -229,6 +238,8 @@ private fun RuntimeStatusCard(
   activation: InitialActivationStatus,
   reloadingTargets: Set<String>,
   onReloadTarget: ((String, Int) -> Unit)?,
+  refreshing: Boolean,
+  onRefresh: () -> Unit,
 ) {
   val report = runtime.report
   val loadedAccent = colorResource(if (LocalKeiHomeDarkTheme.current)
@@ -264,6 +275,14 @@ private fun RuntimeStatusCard(
       }
     } else null,
     tag = "status.runtime",
+    sheetEndAction = {
+      Os4RefreshIconButton(
+        busy = refreshing,
+        onClick = onRefresh,
+        contentDescription = stringResource(R.string.status_refresh),
+        modifier = Modifier.testTag("status.runtime.sheet.refresh"),
+      )
+    },
     overview = {
       Row(
         Modifier.fillMaxWidth(),

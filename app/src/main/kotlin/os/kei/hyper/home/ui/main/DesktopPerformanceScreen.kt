@@ -43,6 +43,7 @@ import os.kei.hyper.home.LocalKeiHomeQuickNav
 import os.kei.hyper.home.R
 import os.kei.hyper.home.data.LauncherPerformanceChoice
 import os.kei.hyper.home.status.LauncherRuntimeCapabilities
+import os.kei.hyper.home.ui.components.LocalOs4SheetHeaderPadding
 import os.kei.hyper.home.ui.components.Os4AnimatedVisibility
 import os.kei.hyper.home.ui.components.Os4BadgePalette
 import os.kei.hyper.home.ui.components.Os4DetailsSheet
@@ -53,14 +54,17 @@ import os.kei.hyper.home.ui.components.Os4ExplanationPointList
 import os.kei.hyper.home.ui.components.Os4IconBadge
 import os.kei.hyper.home.ui.components.Os4InsetDivider
 import os.kei.hyper.home.ui.components.Os4NavigationRow
+import os.kei.hyper.home.ui.components.Os4RefreshIconButton
 import os.kei.hyper.home.ui.components.Os4TrailingChevron
 import os.kei.hyper.home.ui.components.Os4ViewTabs
 import os.kei.hyper.home.ui.components.os4ContentSize
+import os.kei.hyper.home.ui.components.os4SheetHeaderTabHorizontalPadding
 import os.kei.hyper.home.ui.components.rememberOs4PressSource
 import os.kei.hyper.home.ui.components.toCachedImageVector
 import os.kei.hyper.home.ui.theme.LocalKeiHomeDarkTheme
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -119,6 +123,7 @@ internal fun DesktopPerformanceContent(
   val framework by model.framework.collectAsStateWithLifecycle()
   val runtime by model.homeScreenRuntime.collectAsStateWithLifecycle()
   val refreshes by model.refreshResults.collectAsStateWithLifecycle()
+  val refreshing by model.refreshing.collectAsStateWithLifecycle()
   val appPreferences by model.preferences.state.collectAsStateWithLifecycle()
   val launcherVersion by rememberLauncherVersionLabel(refreshes[5]?.completedAt)
 
@@ -350,6 +355,8 @@ internal fun DesktopPerformanceContent(
     options = group,
     idleRateEnabled = appPreferences.dynamicIconIdleRate.takeIf { page == null },
     needsRestart = group.any { it.status == DesktopFeatureStatus.RESTART_REQUIRED },
+    refreshing = 5 in refreshing || framework.checking || runtime.checking,
+    onRefresh = { model.refresh(5, DesktopSection.PERFORMANCE) },
     onOpenLauncherSettings = { openLauncherAppInfo(context) },
   )
 }
@@ -602,6 +609,8 @@ private fun DesktopPerformanceDiagnosticsSheet(
   options: List<PerformanceOption>,
   idleRateEnabled: Boolean?,
   needsRestart: Boolean,
+  refreshing: Boolean,
+  onRefresh: () -> Unit,
   onOpenLauncherSettings: () -> Unit,
 ) {
   val tabs = listOf(
@@ -613,6 +622,7 @@ private fun DesktopPerformanceDiagnosticsSheet(
   val builtinScroll = rememberScrollState()
   val activeScroll = if (activeTab == 0) issuesScroll else builtinScroll
   var pendingOpenLauncherSettings by remember { mutableStateOf(false) }
+  val tabInset = os4SheetHeaderTabHorizontalPadding(24.dp)
   Os4DetailsSheet(
     show = show,
     onDismissRequest = onDismissRequest,
@@ -626,20 +636,37 @@ private fun DesktopPerformanceDiagnosticsSheet(
     scrollContent = false,
     scrollOffset = { activeScroll.value.toFloat() },
     modifier = Modifier.testTag("desktop.performance.diagnostics"),
+    endAction = {
+      Os4RefreshIconButton(
+        busy = refreshing,
+        onClick = onRefresh,
+        contentDescription = stringResource(R.string.status_refresh),
+        modifier = Modifier.testTag("desktop.performance.diagnostics.refresh"),
+      )
+    },
     headerBottomContent = {
       Os4ViewTabs(
         items = tabs,
         selectedIndex = activeTab,
         onSelect = onSelectTab,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = tabInset),
+      )
+    },
+    footer = {
+      Os4DialogButton(
+        text = stringResource(R.string.desktop_perf_sheet_done),
+        onClick = onDismissRequest,
+        role = GlassDialogButtonRole.Primary,
+        modifier = Modifier.fillMaxWidth(),
       )
     },
   ) {
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .weight(1f, fill = false)
-        .verticalScroll(activeScroll),
+        .verticalScroll(activeScroll)
+        .padding(LocalOs4SheetHeaderPadding.current)
+        .padding(bottom = 12.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Crossfade(
@@ -647,16 +674,39 @@ private fun DesktopPerformanceDiagnosticsSheet(
         label = "desktop-perf-sheet-tab",
       ) { tab ->
         if (tab == 0) {
+          val multiGroup = options.map { it.page }.distinct().size > 1
           Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            options.forEach { option ->
-              PerformanceIssueCard(
-                title = option.issueTitle,
-                problem = option.issueProblem,
-                toggle = option.issueToggle,
-                effect = option.issueEffect,
-                pillText = nativeIssuePillText(option.status, option.checked),
-                pillColor = nativeIssuePillColor(option.status, option.checked),
-              )
+            if (multiGroup) {
+              PerformancePage.entries.forEach { groupPage ->
+                val groupOptions = options.filter { it.page == groupPage }
+                if (groupOptions.isNotEmpty()) {
+                  SmallTitle(
+                    text = stringResource(groupPage.title),
+                    insideMargin = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                  )
+                  groupOptions.forEach { option ->
+                    PerformanceIssueCard(
+                      title = option.issueTitle,
+                      problem = option.issueProblem,
+                      toggle = option.issueToggle,
+                      effect = option.issueEffect,
+                      pillText = nativeIssuePillText(option.status, option.checked),
+                      pillColor = nativeIssuePillColor(option.status, option.checked),
+                    )
+                  }
+                }
+              }
+            } else {
+              options.forEach { option ->
+                PerformanceIssueCard(
+                  title = option.issueTitle,
+                  problem = option.issueProblem,
+                  toggle = option.issueToggle,
+                  effect = option.issueEffect,
+                  pillText = nativeIssuePillText(option.status, option.checked),
+                  pillColor = nativeIssuePillColor(option.status, option.checked),
+                )
+              }
             }
             if (idleRateEnabled != null) {
               PerformanceIssueCard(
@@ -701,7 +751,7 @@ private fun DesktopPerformanceDiagnosticsSheet(
                   dotSize = 4.dp,
                   textAlpha = 0.88f,
                 )
-                Os4InsetDivider(start = 0.dp)
+                HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine)
                 Text(
                   text = stringResource(R.string.desktop_perf_sheet_default_policy),
                   style = MiuixTheme.textStyles.footnote1.copy(lineHeight = 18.sp, lineBreak = LineBreak.Paragraph),
@@ -718,33 +768,36 @@ private fun DesktopPerformanceDiagnosticsSheet(
               Column(Modifier.fillMaxWidth()) {
                 Column(
                   modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                  verticalArrangement = Arrangement.spacedBy(6.dp),
+                  verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                   Text(
                     text = stringResource(R.string.desktop_perf_sheet_runtime_heading),
                     style = MiuixTheme.textStyles.subtitle.copy(fontWeight = FontWeight.SemiBold),
                     color = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 6.dp),
                   )
-                  Text(
-                    text = stringResource(
-                      R.string.desktop_perf_sheet_launcher_version,
-                      launcherVersion ?: stringResource(R.string.desktop_connection_version_unknown),
-                    ),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                  DashboardDetail(
+                    title = stringResource(R.string.desktop_tools_launcher),
+                    value = launcherVersion ?: stringResource(R.string.desktop_connection_version_unknown),
                   )
                   if (launcherPid != null && launcherPid > 0) {
-                    Text(
-                      text = stringResource(R.string.desktop_perf_sheet_launcher_pid, launcherPid.toString()),
-                      style = MiuixTheme.textStyles.body2,
-                      color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                    DashboardDetailDivider()
+                    DashboardDetail(
+                      title = "PID",
+                      value = launcherPid.toString(),
                     )
                   }
                   options.forEach { option ->
-                    Text(
-                      text = stringResource(option.capability, hookCapabilityText(option.supported, option.status)),
-                      style = MiuixTheme.textStyles.body2,
-                      color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                    DashboardDetailDivider()
+                    val capTone = when {
+                      option.status == DesktopFeatureStatus.RESTART_REQUIRED -> desktopStatusColor(StatusTone.WARNING)
+                      option.supported == true -> desktopStatusColor(StatusTone.READY)
+                      else -> MiuixTheme.colorScheme.onSurfaceSecondary
+                    }
+                    DashboardDetail(
+                      title = stringResource(option.label),
+                      value = hookCapabilityText(option.supported, option.status),
+                      pillColor = capTone,
                     )
                   }
                 }
@@ -770,12 +823,6 @@ private fun DesktopPerformanceDiagnosticsSheet(
         }
       }
     }
-    Os4DialogButton(
-      text = stringResource(R.string.desktop_perf_sheet_done),
-      onClick = onDismissRequest,
-      role = GlassDialogButtonRole.Primary,
-      modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-    )
   }
 }
 
