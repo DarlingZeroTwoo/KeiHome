@@ -20,7 +20,7 @@ internal class LauncherLabelLease {
     isCurrent: () -> Boolean,
     exchange: (onWriteAttempted: () -> Unit) -> NativeMonetProcessIdentity?,
   ): Boolean {
-    if (mode !in 0..63 || mode and 3 == 3 || (mode ushr 2) and 3 == 3) return false
+    if (mode and 3 == 3 || !os.kei.hyper.home.status.LauncherRuntimeCapabilities.validAppearance(mode ushr 2)) return false
     return lease.synchronize(mode, user, now, isCurrent, exchange)
   }
 }

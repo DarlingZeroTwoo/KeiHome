@@ -192,8 +192,9 @@ uint32_t InstalledCapabilities() {
             ? kNativeRecentsWhiteBackingCapability : 0u;
     const uint32_t label_badge_dimming = __atomic_load_n(&kh_label_badge_dimming_installed, __ATOMIC_ACQUIRE)
             ? kNativeLabelBadgeDimmingCapability : 0u;
-    const uint32_t appearance = labels && __atomic_load_n(&kh_appearance_installed, __ATOMIC_ACQUIRE)
-            ? kAppearanceCapability : 0u;
+    const uint32_t groups = labels ? __atomic_load_n(&kh_appearance_installed, __ATOMIC_ACQUIRE) : 0u;
+    const uint32_t appearance = groups == 2u ? kAppearanceCapability | kIndependentTitlesCapability :
+            groups == 1u ? kAppearanceCapability : 0u;
     return appearance | label_badge_dimming | monet | materials | labels | dock | glass | wallpaper_reconnect |
             icon_dimming | maml_zip_share | maml_zip_release | bg_thread_priority | folder_blur | drawer_blur | drawer_idle | carousel_idle |
             recents_white_backing;
@@ -251,8 +252,10 @@ bool ValidateThemeMaterials(const RequestHeader& h) {
     return h.foreground <= 1u && h.background == 0u && h.count == 0u;
 }
 bool ValidateLauncherLabels(const RequestHeader& h) {
-    return h.foreground <= 2u && h.count == 0u && h.background <= 15u &&
-           (h.background & 3u) != 3u && (!h.background || (InstalledCapabilities() & kAppearanceCapability));
+    if (h.foreground > 2u || h.count || h.background > 255u ||
+            (h.background & 3u) == 3u || (h.background & 48u) == 48u) return false;
+    if (!h.background) return true;
+    return InstalledCapabilities() & (h.background > 15u ? kIndependentTitlesCapability : kAppearanceCapability);
 }
 bool ValidateDockGlass(const RequestHeader& h) {
     return h.foreground <= 1u && h.background <= kNativeDockGlassMaxCornerQ8 &&

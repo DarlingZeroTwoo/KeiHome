@@ -19,4 +19,9 @@
     <string name="appearance_big">大きいアイコンの形状</string>
     <string name="appearance_big_help">元の形状を維持すると追加の切り抜きを省きます。再読み込み後に反映されます。</string>
     <string name="appearance_keep_shape">元の形状を維持</string>
+    <string name="appearance_app_shadow">アプリ名の影</string>
+    <string name="appearance_folder_color">フォルダ名の色</string>
+    <string name="appearance_folder_shadow">フォルダ名の影</string>
+    <string name="appearance_no_shadow">影なし</string>
+    <string name="appearance_shadow_help">ホーム画面の標準の文字の影を非表示にします。名前が再描画されると反映されます。</string>
 </resources>

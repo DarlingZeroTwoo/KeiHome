@@ -4,6 +4,7 @@
 
 struct LauncherLabelProfile {
     bool lines_in_x1;
+    size_t folder_color_gate, app_shadow_gate, folder_shadow_gate;
     size_t title_color_gate, adaptive_mask_gate, big_clip_gate;
     size_t builder, lines, config, value, measure, marquee_constructor;
     // The wrapper owns the underlying constructor and its completion callback.

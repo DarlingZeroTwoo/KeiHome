@@ -31,9 +31,21 @@ internal object LauncherRuntimeCapabilities {
   const val RECENTS_WHITE_BACKING = 16384
   const val LABEL_BADGE_DIMMING = 32768
   const val APPEARANCE = 65536
-  const val KNOWN = 2097151
+  const val INDEPENDENT_TITLES = 1 shl 21
+  const val KNOWN = 4194303
 
-  fun isValid(bits: Int): Boolean = bits in 0..KNOWN && (bits and APPEARANCE == 0 || bits and LABELS != 0) && (bits and GLASS_PAIR == 0 || bits and GLASS != 0) &&
+  fun validAppearance(options: Int): Boolean =
+    options in 0..255 && options and 3 != 3 && options and 48 != 48
+
+  fun supportedAppearance(options: Int, capabilities: Int): Int = when {
+    capabilities and INDEPENDENT_TITLES != 0 -> options
+    capabilities and APPEARANCE != 0 -> options and 15
+    else -> 0
+  }
+
+  fun isValid(bits: Int): Boolean = bits in 0..KNOWN &&
+    (bits and INDEPENDENT_TITLES == 0 || bits and APPEARANCE != 0) &&
+    (bits and APPEARANCE == 0 || bits and LABELS != 0) && (bits and GLASS_PAIR == 0 || bits and GLASS != 0) &&
     (bits and DOCK_HORIZONTAL_PADDING == 0 || bits and (DOCK or DOCK_LAYOUT) == (DOCK or DOCK_LAYOUT))
 }
 
@@ -271,8 +283,9 @@ internal data class RuntimeStatusReport(
               b == -1 || (b in 128..255 && it.launcherIconDimmingActive == true)
             })) &&
             (fields.size < 25 || (fields[23].toInt() in -1..1 && fields[24].toInt() in -1..1)) &&
-            (it.launcherAppearance == null || (it.launcherAppearance in 0..15 &&
-              it.launcherAppearance and 3 != 3 && it.launcherLabelMode != null &&
+            (it.launcherAppearance == null || (LauncherRuntimeCapabilities.validAppearance(it.launcherAppearance) &&
+              (it.launcherAppearance < 16 || it.supportsLauncherCapability(LauncherRuntimeCapabilities.INDEPENDENT_TITLES) == true) &&
+              it.launcherLabelMode != null &&
               it.supportsLauncherCapability(LauncherRuntimeCapabilities.APPEARANCE) == true)) &&
             (fields.size < 27 || fields[26].toInt() in -1..1) &&
             (fields.size < 26 || fields[25].toInt() in -1..1) &&

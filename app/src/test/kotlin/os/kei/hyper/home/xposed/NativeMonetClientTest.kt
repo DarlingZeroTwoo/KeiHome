@@ -58,16 +58,16 @@ class NativeMonetClientTest {
   }
 
   @Test fun appearanceRequiresNativeSupportAndDoesNotChangeLegacyLabelMode() {
-    for (options in 0..15) {
-      if (options and 3 == 3) {
+    for (options in 0..256) {
+      if (options and 3 == 3 || options and 48 == 48 || options > 255) {
         assertThrows(IllegalArgumentException::class.java) { NativeMonetProtocol.launcherLabelsRequest(1, options) }
         continue
       }
       val request = NativeMonetProtocol.launcherLabelsRequest(1, options)
-      for (caps in listOf(4, 65540)) {
+      for (caps in listOf(4, 65540, 65540 or (1 shl 21))) {
         val output = ByteArrayOutputStream()
         assertTrue(NativeMonetProtocol.exchangeOnEstablished(ByteArrayInputStream(ack()), output, caps, request))
-        assertArrayEquals(words(magic, 1, 3, 1, if (caps == 4) 0 else options, 0), output.toByteArray())
+        assertArrayEquals(words(magic, 1, 3, 1, if (caps == 4) 0 else if (caps == 65540) options and 15 else options, 0), output.toByteArray())
       }
     }
   }
@@ -1117,7 +1117,7 @@ class NativeMonetClientTest {
   fun launcherHandshakeDiagnosticReportsRecentsWhiteBackingBitCleanly() {
     val process = NativeMonetProcessIdentity(pid = 1234, startTicks = 5678L)
     assertEquals(
-      "launcher state=READY pid=1234 start=5678 caps=0x1fffff recentsWb=true",
+      "launcher state=READY pid=1234 start=5678 caps=0x3fffff recentsWb=true",
       formatLauncherHandshakeDiagnostic(
         os.kei.hyper.home.status.NativeRuntimeState.READY,
         process,
@@ -1125,7 +1125,7 @@ class NativeMonetClientTest {
       ),
     )
     assertEquals(
-      "launcher state=READY pid=1234 start=5678 caps=0x1fbfff recentsWb=false",
+      "launcher state=READY pid=1234 start=5678 caps=0x3fbfff recentsWb=false",
       formatLauncherHandshakeDiagnostic(
         os.kei.hyper.home.status.NativeRuntimeState.READY,
         process,

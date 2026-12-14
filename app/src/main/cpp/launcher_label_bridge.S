@@ -609,8 +609,45 @@ kh_label_big:
 5:  ldr x16, [x17, #432]
     br x16
 
+    .global kh_label_folder_color, kh_label_app_shadow, kh_label_folder_shadow
+    .hidden kh_label_folder_color, kh_label_app_shadow, kh_label_folder_shadow
+kh_label_folder_color:
+    hint #38
+    adr x17, kh_label_config
+    ldr x16, [x17, #376]
+    ldar w16, [x16]
+    tbnz w16, #4, .Lfolder_light
+    tbnz w16, #5, .Lfolder_dark
+    tbnz w0, #4, .Lfolder_light
+.Lfolder_dark:
+    ldr x16, [x17, #440]
+    br x16
+.Lfolder_light:
+    ldr x16, [x17, #448]
+    br x16
+
+// Only suppress the standard shadow. Never synthesize a positive predicate
+// for empty labels, editing or a style that the launcher has excluded.
+.macro shadow_gate opt, original, skip
+    hint #38
+    adr x17, kh_label_config
+    ldr x16, [x17, #376]
+    ldar w16, [x16]
+    tbnz w16, #\opt, 1f
+    tbnz w0, #4, 1f
+    ldr x16, [x17, #\original]
+    br x16
+1:
+    ldr x16, [x17, #\skip]
+    br x16
+.endm
+kh_label_app_shadow:
+    shadow_gate 6, 456, 464
+kh_label_folder_shadow:
+    shadow_gate 7, 472, 480
+
     .balign 8
 kh_label_config:
-    .zero 440
+    .zero 488
 kh_label_end:
     .section .note.GNU-stack,"",%progbits

@@ -131,11 +131,12 @@ internal fun desktopLabelStatus(
   val supported = report?.supportsLauncherCapability(LauncherRuntimeCapabilities.LABELS)
   desktopPreferenceStatus(inScope, state.unavailable, state.saving, state.failed, state.saved != null, supported)
     ?.let { return it }
+  val supportedOptions = LauncherRuntimeCapabilities.supportedAppearance(state.options, report?.launcherCapabilities ?: 0)
   // The producer emits this field only for a current process-validated ACK, including NATIVE.
   return desktopReceiverStatus(runtime, report, supported,
     report != null && report.launcherLabelMode == state.saved?.nativeValue &&
       (report.supportsLauncherCapability(LauncherRuntimeCapabilities.APPEARANCE) != true ||
-        report.launcherAppearance == state.options || (report.launcherAppearance == null && state.options == 0)))
+        report.launcherAppearance == supportedOptions || (report.launcherAppearance == null && supportedOptions == 0)))
 }
 
 internal fun desktopIconDimmingStatus(

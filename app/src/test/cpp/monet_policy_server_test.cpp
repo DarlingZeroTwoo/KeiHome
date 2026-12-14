@@ -1324,11 +1324,14 @@ int main() {
         PolicyState state{};
         kh_launcher_labels_installed = 1;
         assert(!ApplyRequest(&state, Request(kNativeLauncherLabelsCommand, 0, 4, {}), 10));
-        kh_appearance_installed = 1;
-        for (unsigned i=0;i<17;++i) {
-            const bool valid = i < 16 && (i&3) != 3;
-            assert(ApplyRequest(&state, Request(kNativeLauncherLabelsCommand, 0, i, {}), 10) == valid);
-            if (valid) assert(kh_appearance_options == i);
+        for (unsigned groups : {1u, 2u}) {
+            kh_appearance_installed = groups;
+            assert(bool(GreetingCapabilities() & kIndependentTitlesCapability) == (groups == 2));
+            for (unsigned i = 0; i <= 256; ++i) {
+                const bool valid = i < (groups == 2 ? 256u : 16u) && (i & 3) != 3 && (i & 48) != 48;
+                assert(ApplyRequest(&state, Request(kNativeLauncherLabelsCommand, 0, i, {}), 10) == valid);
+                if (valid) assert(kh_appearance_options == i);
+            }
         }
         MaintainPolicy(&state, state.labels_expires_at);
         assert(!kh_appearance_options && !kh_launcher_label_mode);

@@ -46,22 +46,36 @@ internal fun LauncherLabelSettingsCard(model: HomeViewModel) {
       val options = state.pendingOptions ?: state.options
       val enabled = desktopControlEnabled(inScope, state.saving, state.unavailable, state.saved != null, supported, scopeChecking)
       val system = DropdownItem(text = stringResource(R.string.launcher_labels_native))
+      val colors = listOf(system, DropdownItem(text = stringResource(R.string.appearance_light)),
+        DropdownItem(text = stringResource(R.string.appearance_dark)))
+      fun save(shift: Int, mask: Int, selected: Int) {
+        model.launcherLabels.saveAppearance((options and (mask shl shift).inv()) or (selected shl shift))
+      }
       OverlaySpinnerPreference(title = stringResource(R.string.appearance_title_color),
-        summary = stringResource(R.string.appearance_title_help),
-        items = listOf(system, DropdownItem(text = stringResource(R.string.appearance_light)),
-          DropdownItem(text = stringResource(R.string.appearance_dark))),
-        selectedIndex = options and 3, enabled = enabled,
-        onSelectedIndexChange = { model.launcherLabels.saveAppearance((options and 12) or it) })
+        summary = stringResource(R.string.appearance_title_help), items = colors,
+        selectedIndex = options and 3, enabled = enabled, onSelectedIndexChange = { save(0, 3, it) })
+      if (desktopCapability(runtime, now, version, LauncherRuntimeCapabilities.INDEPENDENT_TITLES) == true) {
+        val shadows = listOf(system, DropdownItem(text = stringResource(R.string.appearance_no_shadow)))
+        OverlaySpinnerPreference(title = stringResource(R.string.appearance_app_shadow),
+          summary = stringResource(R.string.appearance_shadow_help), items = shadows,
+          selectedIndex = options shr 6 and 1, enabled = enabled, onSelectedIndexChange = { save(6, 1, it) })
+        OverlaySpinnerPreference(title = stringResource(R.string.appearance_folder_color),
+          summary = stringResource(R.string.appearance_title_help), items = colors,
+          selectedIndex = options shr 4 and 3, enabled = enabled, onSelectedIndexChange = { save(4, 3, it) })
+        OverlaySpinnerPreference(title = stringResource(R.string.appearance_folder_shadow),
+          summary = stringResource(R.string.appearance_shadow_help), items = shadows,
+          selectedIndex = options shr 7 and 1, enabled = enabled, onSelectedIndexChange = { save(7, 1, it) })
+      }
       OverlaySpinnerPreference(title = stringResource(R.string.appearance_adaptive),
         summary = stringResource(R.string.appearance_adaptive_help),
         items = listOf(system, DropdownItem(text = stringResource(R.string.appearance_default_mask))),
         selectedIndex = options shr 2 and 1, enabled = enabled,
-        onSelectedIndexChange = { model.launcherLabels.saveAppearance((options and 11) or (it shl 2)) })
+        onSelectedIndexChange = { save(2, 1, it) })
       OverlaySpinnerPreference(title = stringResource(R.string.appearance_big),
         summary = stringResource(R.string.appearance_big_help),
         items = listOf(system, DropdownItem(text = stringResource(R.string.appearance_keep_shape))),
-        selectedIndex = options shr 3, enabled = enabled,
-        onSelectedIndexChange = { model.launcherLabels.saveAppearance((options and 7) or (it shl 3)) })
+        selectedIndex = options shr 3 and 1, enabled = enabled,
+        onSelectedIndexChange = { save(3, 1, it) })
     }
     DesktopSettingProgress(status, tag = "desktop.feature.labels.progress")
     Os4AnimatedVisibility(visible = state.failed && inScope, label = "launcher-labels-retry") {

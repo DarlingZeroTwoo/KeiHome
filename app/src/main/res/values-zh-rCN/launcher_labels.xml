@@ -19,4 +19,9 @@
     <string name="appearance_big">大图标形状</string>
     <string name="appearance_big_help">保留原形时跳过额外裁剪。图标重新加载后生效。</string>
     <string name="appearance_keep_shape">保留原形</string>
+    <string name="appearance_app_shadow">应用名称阴影</string>
+    <string name="appearance_folder_color">文件夹名称颜色</string>
+    <string name="appearance_folder_shadow">文件夹名称阴影</string>
+    <string name="appearance_no_shadow">关闭阴影</string>
+    <string name="appearance_shadow_help">隐藏桌面默认的文字阴影。名称重新绘制后生效。</string>
 </resources>

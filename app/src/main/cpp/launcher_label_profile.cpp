@@ -459,6 +459,37 @@ bool ResolveLauncherLabels(const IconHighlightImage& source, LauncherLabelProfil
             p.title_color_gate = title + 0x4c;
             p.adaptive_mask_gate = adaptive + 0x34;
             p.big_clip_gate = big + 0xbc;
+
+            // The closure chooses +0xb first, opposite to ShortcutIconWidget.
+            // Both paths must use the same theme controller, fallback colors, Rx
+            // getter, shadow predicate and native shadow builder. No Dart calls
+            // or Dart object allocations are introduced by the optional gates.
+            const size_t need = Call(im, p.builder + 0x2f0);
+            const size_t build = Call(im, p.builder + 0x404);
+            if (need && build && Matches(im, need, kNormalShadow) &&
+                    Matches(im, p.builder + 0x2e8, kAppShadowGate) &&
+                    Matches(im, p.builder + 0x3f4, kAppShadowJoin)) {
+                const size_t folder = FindWhere(im, kFolderTextClosure, [&](size_t start) {
+                    const size_t gate = start + 0x68;
+                    return Matches(im, gate - 8, kFolderThemeChoice) &&
+                        Call(im, gate - 4) == p.value &&
+                        Call(im, gate + 0x20) == Call(im, title + 0x3c) &&
+                        Call(im, gate + 0x68) == Call(im, title + 0x3c) &&
+                        Word(im, gate + 0x3c) == Word(im, title + 0x9c) &&
+                        Word(im, gate + 0x40) == Word(im, title + 0xa0) &&
+                        Word(im, gate + 0x84) == Word(im, title + 0x68) &&
+                        Word(im, gate + 0x88) == Word(im, title + 0x6c) &&
+                        Matches(im, gate + 0x238, kFolderShadowGate) &&
+                        Call(im, gate + 0x244) == need &&
+                        Matches(im, gate + 0x2e4, kFolderShadowJoin) &&
+                        Call(im, gate + 0x2f0) == build;
+                });
+                if (folder) {
+                    p.folder_color_gate = folder + 0x68;
+                    p.app_shadow_gate = p.builder + 0x2f4;
+                    p.folder_shadow_gate = p.folder_color_gate + 0x248;
+                }
+            }
         }
     }
     p.after_text_init = max_lines;

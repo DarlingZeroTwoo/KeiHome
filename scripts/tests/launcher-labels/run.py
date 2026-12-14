@@ -62,6 +62,9 @@ def main():
         image = Image(path)
         if path.parent.name == "1029":
             for key, name, delta in (("titleGate", "ShortcutIconWidget.getTextColor", 0x4c),
+                                     ("appShadow", "ShortcutIconWidget._buildTextWidget", 0x2f4),
+                                     ("folderGate", "FolderIconWidget._folderTitleTextStyle", -0x318),
+                                     ("folderShadow", "FolderIconWidget._folderTitleTextStyle", -0xd0),
                                      ("adaptiveGate", "AdaptiveIconDrawable._resolveThemeMask", 0x34),
                                      ("bigGate", "BigIconDesktopStyle.wrap", 0xbc)):
                 [(start, _)] = image.syms[name]

@@ -9,6 +9,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+extern "C" const uint8_t kh_label_folder_color[], kh_label_app_shadow[], kh_label_folder_shadow[];
 extern "C" const uint8_t kh_label_title[], kh_label_adaptive[], kh_label_big[], kh_label_template[], kh_label_pre[], kh_label_post[], kh_label_lines[],
         kh_label_config[], kh_label_end[], kh_label_refresh[], kh_label_page_post[], kh_label_page_replay[], kh_label_fade[], kh_label_cache_post[], kh_label_factory_one[], kh_label_factory_two[];
 namespace {
@@ -57,7 +58,7 @@ bool InstallLauncherLabelsForVerifiedImage(const VerifiedDartImage& loaded,
     const size_t bytes = size_t(kh_label_end - kh_label_template);
     const size_t config = size_t(kh_label_config - kh_label_template);
     if (queried < 4096 || queried > 65536 || (queried & (queried-1)) || bytes > size_t(queried) ||
-            config + 440 != bytes) return Reject("bridge ABI");
+            config + 488 != bytes) return Reject("bridge ABI");
     auto* bridge = static_cast<uint8_t*>(AllocateNear(loaded.base + p.allocation_call,
             loaded.base + p.refresh_call, loaded.base + p.cell_call + 4,
             p.fade_call ? loaded.base + p.fade_call : 0, size_t(queried)));
@@ -88,8 +89,11 @@ bool InstallLauncherLabelsForVerifiedImage(const VerifiedDartImage& loaded,
         loaded.base+p.adaptive_mask_gate+4, loaded.base+p.adaptive_mask_gate+0x20,
         loaded.base+p.adaptive_mask_gate+0x4c,
         loaded.base+p.big_clip_gate+4, loaded.base+p.big_clip_gate+0x58,
+        loaded.base+p.folder_color_gate+4, loaded.base+p.folder_color_gate+0x4c,
+        loaded.base+p.app_shadow_gate+4, loaded.base+p.app_shadow_gate+0x118,
+        loaded.base+p.folder_shadow_gate+4, loaded.base+p.folder_shadow_gate+0xb0,
     };
-    static_assert(sizeof(data) == 440);
+    static_assert(sizeof(data) == 488);
     memcpy(bridge + config, data, sizeof(data));
     memcpy(bridge + (kh_label_page_replay - kh_label_template), p.cell_replay, sizeof(p.cell_replay));
     __builtin___clear_cache(reinterpret_cast<char*>(bridge), reinterpret_cast<char*>(bridge) + bytes);
@@ -154,22 +158,25 @@ bool InstallLauncherLabelsForVerifiedImage(const VerifiedDartImage& loaded,
                 p.factory_expected[i], jump) != kHookSuccess) return Reject("factory return transaction");
     }
     if (p.title_color_gate) {
-        const size_t gates[] = {p.title_color_gate, p.adaptive_mask_gate, p.big_clip_gate};
-        const uint8_t* targets[] = {kh_label_title, kh_label_adaptive, kh_label_big};
-        bool complete = true;
-        for (unsigned i=0; i<3; ++i) {
+        const size_t gates[] = {p.title_color_gate, p.adaptive_mask_gate, p.big_clip_gate,
+                                p.folder_color_gate, p.app_shadow_gate, p.folder_shadow_gate};
+        const uint8_t* targets[] = {kh_label_title, kh_label_adaptive, kh_label_big,
+                                    kh_label_folder_color, kh_label_app_shadow, kh_label_folder_shadow};
+        unsigned patched = 0;
+        const unsigned count = p.folder_color_gate ? 6u : 3u;
+        for (unsigned i=0; i<count; ++i) {
             const auto delta = int64_t(reinterpret_cast<uintptr_t>(bridge + (targets[i]-kh_label_template))) -
                                int64_t(loaded.base + gates[i]);
-            if (delta < -0x8000000 || delta >= 0x8000000) { complete = false; break; }
+            if (delta < -0x8000000 || delta >= 0x8000000) break;
             memcpy(&original, image.base + gates[i], 4);
             const auto jump = 0x14000000u | (uint32_t(delta / 4) & 0x3ffffffu);
             if (PatchArm64Instruction(reinterpret_cast<void*>(loaded.base + gates[i]), original, jump) != kHookSuccess) {
-                complete = false;
                 break;
             }
+            ++patched;
         }
         // Partial installs continue along their original branch until all three are proven.
-        if (complete) __atomic_store_n(&kh_appearance_installed, 1u, __ATOMIC_RELEASE);
+        if (patched >= 3) __atomic_store_n(&kh_appearance_installed, patched == 6 ? 2u : 1u, __ATOMIC_RELEASE);
     }
     __atomic_store_n(&kh_launcher_labels_installed, 1u, __ATOMIC_RELEASE);
     __atomic_store_n(&installed, 2u, __ATOMIC_RELEASE);

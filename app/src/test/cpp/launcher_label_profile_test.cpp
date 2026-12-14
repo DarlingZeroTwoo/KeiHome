@@ -35,6 +35,18 @@ int main(int argc, char** argv) {
             memcpy(bytes.data()+site,&old,4);
         }
     }
+    if (p.folder_color_gate) {
+        for (const size_t site : {p.folder_color_gate, p.app_shadow_gate, p.folder_shadow_gate,
+                                  p.folder_shadow_gate - 4, p.folder_color_gate + 0x84}) {
+            const uint32_t old = u32(site), nop = 0xd503201fu;
+            memcpy(bytes.data() + site, &nop, 4);
+            LauncherLabelProfile fallback{};
+            if (!ResolveLauncherLabels(image, &fallback, &why) || !fallback.title_color_gate ||
+                fallback.folder_color_gate || fallback.app_shadow_gate || fallback.folder_shadow_gate) return 1;
+            memcpy(bytes.data() + site, &old, 4);
+        }
+    }
+    printf("folderGate=%zx appShadow=%zx folderShadow=%zx ", p.folder_color_gate, p.app_shadow_gate, p.folder_shadow_gate);
     printf("titleGate=%zx adaptiveGate=%zx bigGate=%zx ",p.title_color_gate,p.adaptive_mask_gate,p.big_clip_gate);
     printf("builder=%zx lines=%zx measure=%zx ctor=%zx alloc=%zx textCid=%u sizeCid=%u marqueeTag=%x "
            "grid=%x source=%d text=%d style=%d widget=%d line=%d after=%zx textAlloc=%zx "

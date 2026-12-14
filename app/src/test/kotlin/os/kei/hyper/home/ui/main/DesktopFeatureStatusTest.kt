@@ -275,7 +275,7 @@ class DesktopFeatureStatusTest {
     for (bit in listOf(LauncherRuntimeCapabilities.DOCK, LauncherRuntimeCapabilities.LABELS,
       LauncherRuntimeCapabilities.GLASS)) {
       val removed = when (bit) {
-        LauncherRuntimeCapabilities.LABELS -> bit or LauncherRuntimeCapabilities.APPEARANCE
+        LauncherRuntimeCapabilities.LABELS -> bit or LauncherRuntimeCapabilities.APPEARANCE or LauncherRuntimeCapabilities.INDEPENDENT_TITLES
         LauncherRuntimeCapabilities.GLASS -> bit or LauncherRuntimeCapabilities.GLASS_PAIR
         LauncherRuntimeCapabilities.DOCK ->
           bit or LauncherRuntimeCapabilities.DOCK_LAYOUT or LauncherRuntimeCapabilities.DOCK_HORIZONTAL_PADDING

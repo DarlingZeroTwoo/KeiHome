@@ -19,4 +19,9 @@
     <string name="appearance_big">Large icon shape</string>
     <string name="appearance_big_help">Skip extra clipping on supported large icons. Reload icons to see changes.</string>
     <string name="appearance_keep_shape">Keep original shape</string>
+    <string name="appearance_app_shadow">App name shadow</string>
+    <string name="appearance_folder_color">Folder name color</string>
+    <string name="appearance_folder_shadow">Folder name shadow</string>
+    <string name="appearance_no_shadow">No shadow</string>
+    <string name="appearance_shadow_help">Hide the standard Home screen text shadow. Changes appear when labels redraw.</string>
 </resources>

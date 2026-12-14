@@ -701,7 +701,7 @@ internal object NativeMonetProtocol {
     header(flags = THEME_MATERIALS, foreground = if (enabled) 1 else 0, background = 0, count = 0).array()
 
   fun launcherLabelsRequest(mode: Int, appearance: Int = 0): ByteArray {
-    require(mode in 0..2 && appearance in 0..15 && appearance and 3 != 3)
+    require(mode in 0..2 && LauncherRuntimeCapabilities.validAppearance(appearance))
     return header(flags = LAUNCHER_LABELS, foreground = mode, background = appearance, count = 0).array()
   }
 
@@ -821,9 +821,10 @@ internal object NativeMonetProtocol {
         THEME_MATERIALS -> THEME_MATERIALS_CAPABILITY
         LAUNCHER_LABELS -> {
           val appearance = ByteBuffer.wrap(request).order(ByteOrder.LITTLE_ENDIAN).getInt(16)
-          if (appearance !in 0..15 || appearance and 3 == 3) return reject("invalid launcher appearance")
-          if (appearance != 0 && capabilities and LauncherRuntimeCapabilities.APPEARANCE == 0) {
-            outgoing = request.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(16, 0) }
+          if (!LauncherRuntimeCapabilities.validAppearance(appearance)) return reject("invalid launcher appearance")
+          val supported = LauncherRuntimeCapabilities.supportedAppearance(appearance, capabilities)
+          if (appearance != supported) {
+            outgoing = request.copyOf().also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(16, supported) }
           }
           LAUNCHER_LABELS_CAPABILITY
         }

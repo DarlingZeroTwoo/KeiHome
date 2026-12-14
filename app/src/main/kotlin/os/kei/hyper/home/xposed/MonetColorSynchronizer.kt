@@ -475,7 +475,9 @@ internal class MonetColorSynchronizer(
       launcherLabelMode = launcherLabels.acknowledgedMode(acknowledgementProcess, perfCheckedAt, request.userId),
       launcherAppearance = if (greeting != null &&
         greeting.capabilities and LauncherRuntimeCapabilities.APPEARANCE != 0
-      ) launcherLabels.acknowledgedOptions(acknowledgementProcess, perfCheckedAt, request.userId) else null,
+      ) launcherLabels.acknowledgedOptions(acknowledgementProcess, perfCheckedAt, request.userId)?.let {
+        LauncherRuntimeCapabilities.supportedAppearance(it, greeting.capabilities)
+      } else null,
       dockGlassEnabled = dockEnabled,
       dockGlassCornerStyle = dockOptions,
       dockGlassPid = dockProcess?.pid.takeIf { dockEnabled != null },

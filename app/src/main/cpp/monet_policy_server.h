@@ -101,6 +101,7 @@ extern uint32_t kh_launcher_labels_installed;
 extern uint32_t kh_launcher_label_mode;
 extern uint32_t kh_appearance_installed, kh_appearance_options;
 constexpr uint32_t kAppearanceCapability = 65536u;
+constexpr uint32_t kIndependentTitlesCapability = 1u << 21;
 extern uint64_t kh_launcher_label_revision;
 extern uint64_t kh_launcher_label_notified;
 // Installer publishes installed only after rendering AND native UI invalidation

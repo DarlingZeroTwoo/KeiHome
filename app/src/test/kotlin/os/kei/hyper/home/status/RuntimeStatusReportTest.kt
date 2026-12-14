@@ -195,10 +195,11 @@ class RuntimeStatusReportTest {
   @Test fun capabilitiesAllowZeroAndRequireKnownBitsAndAResidentLauncherIdentity() {
     assertEquals(8192, LauncherRuntimeCapabilities.PERSISTENT_CHANNEL)
     assertEquals(16384, LauncherRuntimeCapabilities.RECENTS_WHITE_BACKING)
-    assertEquals(2097151, LauncherRuntimeCapabilities.KNOWN)
+    assertEquals(4194303, LauncherRuntimeCapabilities.KNOWN)
     for (bits in 0..LauncherRuntimeCapabilities.KNOWN) {
       val report = ready.copy(launcherCapabilities = bits)
-      if ((bits and 65536 == 0 || bits and 4 != 0) && (bits and 64 == 0 || bits and 16 != 0) && (bits and 128 == 0 || bits and 40 == 40))
+      if ((bits and (1 shl 21) == 0 || bits and 65536 != 0) &&
+        (bits and 65536 == 0 || bits and 4 != 0) && (bits and 64 == 0 || bits and 16 != 0) && (bits and 128 == 0 || bits and 40 == 40))
         assertEquals(report, RuntimeStatusReport.decode(report.encode()))
       else assertNull("Extension capability needs its base capabilities: $bits", RuntimeStatusReport.decode(report.encode()))
     }
@@ -361,7 +362,14 @@ class RuntimeStatusReportTest {
   @Test fun appearanceAckRequiresCurrentLabelSupportAndValidBits() {
     val withOptions = ready.copy(launcherCapabilities = 65540, launcherLabelMode = 2, launcherAppearance = 14)
     assertEquals(withOptions, RuntimeStatusReport.decode(withOptions.encode()))
-    assertNull(RuntimeStatusReport.decode(withOptions.copy(launcherAppearance = 3).encode()))
+    val titles = withOptions.copy(launcherCapabilities = 65540 or LauncherRuntimeCapabilities.INDEPENDENT_TITLES)
+    for (options in 0..256) {
+      val valid = options < 256 && options and 3 != 3 && options and 48 != 48
+      val report = titles.copy(launcherAppearance = options)
+      assertEquals(if (valid) report else null, RuntimeStatusReport.decode(report.encode()))
+      val legacy = withOptions.copy(launcherAppearance = options)
+      assertEquals(if (valid && options < 16) legacy else null, RuntimeStatusReport.decode(legacy.encode()))
+    }
     assertNull(RuntimeStatusReport.decode(withOptions.copy(launcherLabelMode = null).encode()))
     assertNull(RuntimeStatusReport.decode(withOptions.copy(launcherCapabilities = 4).encode()))
   }
