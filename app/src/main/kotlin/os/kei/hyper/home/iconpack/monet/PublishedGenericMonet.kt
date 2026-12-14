@@ -126,6 +126,7 @@ internal object PublishedGenericMonet {
     shieldedOriginalNames: Set<String> = emptySet(),
     context: Context? = null,
     dimmedAnimatingNames: Set<String> = emptySet(),
+    shapedNames: Set<String> = emptySet(),
     onProgress: (Int, Int) -> Unit = { _, _ -> },
     onReplaced: (Collection<String>, Set<String>) -> Unit = { _, _ -> },
     check: () -> Unit = {},
@@ -299,6 +300,7 @@ internal object PublishedGenericMonet {
             nightLayerInput = nightLayerInput,
             isShieldedOriginal = isShieldedOriginal,
             officialTarget = if (isShieldedOriginal) plan.targetByName[name] else null,
+            preserveAuthoredShape = name in shapedNames,
           )
         }
 

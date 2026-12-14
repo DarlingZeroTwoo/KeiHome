@@ -326,8 +326,9 @@ internal object LocalLayerIconValidator {
             }
           }
           "src" -> if (tag == "Lottie") {
-            require(value.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\\.json")) &&
-              !value.contains("..") && base + value in paths) { "Missing or nonlocal Lottie JSON" }
+            val validLottieName = value.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\\.json")) ||
+              (value.endsWith(".json") && validNativeIconName(value.removeSuffix(".json")))
+            require(validLottieName && !value.contains("..") && base + value in paths) { "Missing or nonlocal Lottie JSON" }
           } else require(imagePath.matches(value)) { "Nonlocal layer image" }
           "srcid" -> require(value == "#date" && attrs["src"] == "num.png") { "Unsupported date image selector" }
           "type" -> require(if (tag == "VariableCommand") value in setOf("number", "string") else value in setOf("number", "float", "int"))

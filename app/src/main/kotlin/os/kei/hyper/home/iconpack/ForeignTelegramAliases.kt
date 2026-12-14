@@ -85,8 +85,9 @@ internal object ForeignTelegramAliases {
           putAll(NativeDayNightIcon.artworkEntries(exact, day, night, requiresNativeDescriptor = needsExactProgram))
           if (fromOriginal) shieldedOriginal += exact else shieldedAuthored += exact
         } else if (needsExactProgram) {
-          val entries = NativeDayNightIcon.entries(exact, day, night)
-          putAll(entries.filterKeys { it !in exactResources })
+          // Keep flat xxhdpi entries synchronized with the generated fancy descriptor so
+          // GeneratedNativeIconValidator sees identical day/night bytes and dimensions.
+          putAll(NativeDayNightIcon.entries(exact, day, night))
           shieldedAuthored += exact
         }
         if (needsPackageProgram) {
@@ -114,12 +115,15 @@ internal object ForeignTelegramAliases {
   }
 
   private fun flatPng(paths: List<String>, dark: Boolean, read: (String) -> ByteArray): ByteArray? {
-    val path = paths.firstOrNull {
+    val candidates = paths.filter {
       it.startsWith("nightmode/") == dark && it.endsWith(".png") &&
         it.removePrefix("nightmode/").count { c -> c == '/' } in 0..2 &&
         !it.removePrefix("nightmode/").startsWith("fancy_icons/")
-    } ?: return null
-    val bytes = read(path)
+    }
+    val preferred = candidates.firstOrNull {
+      it.removePrefix("nightmode/").startsWith("res/drawable-xxhdpi/")
+    } ?: candidates.firstOrNull() ?: return null
+    val bytes = read(preferred)
     return bytes.takeIf { runCatching { NativeDayNightIcon.pngSize(it) }.isSuccess }
   }
 }

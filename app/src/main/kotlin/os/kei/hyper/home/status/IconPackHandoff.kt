@@ -544,11 +544,12 @@ internal object IconPackHandoffs {
                 caller.ensureActive()
               }
               hasLegacyShapeStyle = NativeIconShapeConfig.usesLegacyStyle(overlay.paths(), original)
-              if (iconMask.enabled && !hasLegacyShapeStyle) {
+              if (!hasLegacyShapeStyle) {
                 val entry = sourceZip.getEntry(NativeIconShapeConfig.PATH)
                 val validSize = entry == null || entry.size in 0..NativeIconShapeConfig.MAX_BYTES.toLong()
                 if (validSize) {
-                  val completed = iconMask.complete(original)
+                  val completed = if (iconMask.enabled) iconMask.complete(original)
+                  else NativeIconShapeConfig.normalizeMisspelledDynamic(original)
                   if (completed != null && (original == null || !completed.contentEquals(original))) {
                     overlay.putInMemory(NativeIconShapeConfig.PATH, completed)
                   }
@@ -691,9 +692,13 @@ internal object IconPackHandoffs {
                 val collidingPreserved = preservedForeign.filter { component ->
                   os.kei.hyper.home.iconpack.ForeignLauncherClasses.foreignClass(component) in bareOwners
                 }
+                val collidingPreservedPackages = collidingPreserved.mapTo(hashSetOf()) { it.packageName }
+                val preservedShieldTargets = if (collidingPreservedPackages.isEmpty()) emptyList() else {
+                  targets.filter { it.packageName in collidingPreservedPackages && it.packageName !in custom.packages }
+                }
                 val shieldResult = ForeignTelegramAliases.build(
                   paths = overlayPaths.asSequence(),
-                  targets = foreignCandidates + collidingPreserved,
+                  targets = foreignCandidates + preservedShieldTargets,
                   check = { caller.ensureActive() },
                   read = { path ->
                     overlay.read(path, os.kei.hyper.home.iconpack.CustomIconResources.MAX_BYTES) { caller.ensureActive() }
@@ -795,6 +800,8 @@ internal object IconPackHandoffs {
                 }
                 val monetExcluded = dimExcluded
                 val monetProvenance = PublishedGenericMonet.ProvenanceRecorder()
+                val shapedOwners = shapedPaths.mapNotNullTo(hashSetOf(),
+                  os.kei.hyper.home.iconpack.CustomIconResources::owner)
                 val monetApplied = PublishedGenericMonet.apply(
                   paths = overlay.paths(),
                   read = { path, limit -> overlay.read(path, limit) { caller.ensureActive() } },
@@ -809,6 +816,7 @@ internal object IconPackHandoffs {
                   shieldedOriginalNames = mappingProvenance.shieldedOriginal + dimResult.dimmedUncoveredNames,
                   context = context,
                   dimmedAnimatingNames = dimResult.dimmedAnimatingNames,
+                  shapedNames = shapedOwners,
                   onProgress = { done, total -> monetProgress(done, total, "") },
                   onReplaced = { replaced, written -> overlay.excludeReplaced(replaced, written) },
                   check = { caller.ensureActive() },

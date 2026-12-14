@@ -843,7 +843,7 @@ internal class IconPackExporter(private val context: Context, private val limits
           total += rewritten.size - original.size
         }
       }
-      if (total > budget - copied || manifests.values.any { it.size > limits.maxEntryBytes }) continue
+      if (total > budget - copied || manifests.values.any { it.size > limits.maxXmlBytes }) continue
       var aliasCopied = false
       for ((destination, source) in alias.paths) {
         val manifest = manifests[destination]
@@ -948,16 +948,18 @@ internal class IconPackExporter(private val context: Context, private val limits
     require(previous == null || previous.style == manifestStyle) { "Use the original pack to change a generated fallback" }
     // The outer export already expanded offline targets and resolved their ownership.
     val outerConfig = overlay.read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES, check)
+      ?: if (NativeIconShapeConfig.PATH in overlay.paths()) byteArrayOf() else null
     val outerLegacy = NativeIconShapeConfig.usesLegacyStyle(overlay.paths(), outerConfig)
-    val outerMaskPath = NativeIconShapeConfig.fullMask(outerConfig)
+    val effectivePolicy = maskPolicy ?: IconMaskPolicy.snapshot(context)
+    val effectiveMaskPath = NativeIconShapeConfig.fullMask(effectivePolicy.complete(outerConfig, outerLegacy))
     val fallbackPolicy = when {
       outerLegacy -> IconMaskPolicy.original()
-      outerMaskPath != null -> {
-        val digest = MessageDigest.getInstance("SHA-256").digest(outerMaskPath.toByteArray(Charsets.UTF_8))
+      effectiveMaskPath != null -> {
+        val digest = MessageDigest.getInstance("SHA-256").digest(effectiveMaskPath.toByteArray(Charsets.UTF_8))
           .joinToString("") { "%02x".format(it) }
-        IconMaskPolicy(IconMaskMode.CUSTOM, CustomIconMask(outerMaskPath, "archive", digest))
+        IconMaskPolicy(IconMaskMode.CUSTOM, CustomIconMask(effectiveMaskPath, "archive", digest))
       }
-      else -> maskPolicy ?: IconMaskPolicy.snapshot(context)
+      else -> effectivePolicy
     }
     val day = export(fallback, missing, false, size, style, installedOnly = true,
       maskPolicy = fallbackPolicy, preservedPackages = preservedPackages, recommendedMappings = recommendedMappings,
@@ -1048,6 +1050,7 @@ internal class IconPackExporter(private val context: Context, private val limits
     val renderer = preopenedRenderer ?: requireNotNull(ownedRenderer)
     try {
       val config = overlay.read(NativeIconShapeConfig.PATH, NativeIconShapeConfig.MAX_BYTES, check)
+        ?: if (NativeIconShapeConfig.PATH in overlay.paths()) byteArrayOf() else null
       val shape = (maskPolicy ?: IconMaskPolicy.snapshot(context)).resolve(
         config,
         NativeIconShapeConfig.usesLegacyStyle(overlay.paths(), config),

@@ -141,6 +141,7 @@ internal data class BuildFingerprintBase(
     return computeIconPackBuildFingerprint(
       baseSourceId = baseSourceId,
       nativeRenderRevision = policyPack?.nativeRenderRevision,
+      nativeFormat = policyPack?.format in setOf(IconPackFormat.MIUI_MTZ, IconPackFormat.MIUI_ICONS),
       appearance = resolvedAppearance,
       fallback = fallback,
       perfectSourceHash = perfectSourceHash,
@@ -658,6 +659,7 @@ internal class CompletionProbeCoordinator(
     computeIconPackBuildFingerprint(
       baseSourceId = baseSourceId,
       nativeRenderRevision = pack?.nativeRenderRevision,
+      nativeFormat = pack?.format in setOf(IconPackFormat.MIUI_MTZ, IconPackFormat.MIUI_ICONS),
       appearance = appearance,
       fallback = selected.systemIconFallback,
       perfectSourceHash = perfectHash,

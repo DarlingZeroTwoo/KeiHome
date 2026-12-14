@@ -110,6 +110,32 @@ class ForeignTelegramAliasesTest {
     assertTrue(layered.shieldedOriginalNames.isEmpty())
   }
 
+  @Test fun prefersXxhdpiAndKeepsExactProgramFlatBytesInSync() {
+    val first = IconPackComponent("com.fork.multi", "org.telegram.messenger.DefaultIcon")
+    val second = IconPackComponent("com.fork.multi", "com.fork.multi.AltActivity")
+    val exact = "${first.packageName}#org.telegram.messenger.DefaultIcon"
+    val xxxhdpi = png(7)
+    val xxhdpi = png(8)
+    val nightBadSize = ByteBuffer.allocate(33)
+      .putLong(0x89504e470d0a1a0aUL.toLong()).putInt(13).putInt(0x49484452)
+      .putInt(32).putInt(32).put(9).array()
+    val files = mapOf(
+      "res/drawable-xxxhdpi/$exact.png" to xxxhdpi,
+      "res/drawable-xxhdpi/$exact.png" to xxhdpi,
+      "nightmode/res/drawable-xxhdpi/$exact.png" to nightBadSize,
+    )
+    val result = ForeignTelegramAliases.build(
+      paths = (sequenceOf("fancy_icons/org.telegram.messenger.DefaultIcon/manifest.xml") + files.keys.asSequence()),
+      targets = listOf(first, second),
+      check = {},
+      read = { files.getValue(it) },
+      original = { _, _ -> error("Authored flat PNG must be used") },
+    )
+    assertArrayEquals(xxhdpi, result.resources.getValue("fancy_icons/$exact/day.png"))
+    assertArrayEquals(xxhdpi, result.resources.getValue("res/drawable-xxhdpi/$exact.png"))
+    assertArrayEquals(xxhdpi, result.resources.getValue("nightmode/res/drawable-xxhdpi/$exact.png"))
+  }
+
   private fun png(marker: Byte): ByteArray = ByteBuffer.allocate(33)
     .putLong(0x89504e470d0a1a0aUL.toLong()).putInt(13).putInt(0x49484452)
     .putInt(64).putInt(64).put(marker).array()

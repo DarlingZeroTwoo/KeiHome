@@ -118,9 +118,13 @@ internal fun computeIconPackBuildFingerprint(
     os.kei.hyper.home.iconpack.ExtraIconStyle.DEFAULT,
   dynamicIconIdleRate: Boolean = false,
   nativeRenderRevision: String? = null,
+  nativeFormat: Boolean = false,
 ): String {
   val payload = buildString {
     append("base=").append(SystemIconFallback.baseSourceId(baseSourceId)).append('\n')
+    if (nativeFormat) {
+      append("nativeTelegram=").append(os.kei.hyper.home.iconpack.TelegramChannelIcons.NATIVE_REVISION).append('\n')
+    }
     nativeRenderRevision?.let { append("nativeRender=").append(it).append('\n') }
     append("appearance=").append(appearance.name).append('\n')
     append("fallback=").append(fallback.name).append('\n')

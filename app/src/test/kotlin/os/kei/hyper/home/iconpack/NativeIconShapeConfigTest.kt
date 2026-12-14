@@ -134,4 +134,12 @@ class NativeIconShapeConfigTest {
       config.decodeToString().replace("ConfigIconMask", "SupportLayerIcon"),
     )) assertTrue(NativeIconShapeConfig.usesLegacyStyle(paths, invalid.toByteArray()))
   }
+
+  @Test fun normalizeMisspelledDynamicFixesTypoWithoutAddingMissingContracts() {
+    val typo = """<IconTransform><Config name="UseDynamicIcon" value="fales"/></IconTransform>""".toByteArray()
+    val normalized = requireNotNull(NativeIconShapeConfig.normalizeMisspelledDynamic(typo)).decodeToString()
+    assertTrue(normalized.contains("""name="UseDynamicIcon" value="false""""))
+    assertFalse(normalized.contains("ConfigIconMask"))
+    assertFalse(normalized.contains("SupportLayerIcon"))
+  }
 }

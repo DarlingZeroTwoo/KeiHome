@@ -53,6 +53,43 @@ internal object NativeIconShapeConfig {
     return Source(bytes, legacy)
   }
 
+  /** Fix known upstream `UseDynamicIcon="fales"` typo without adding missing contracts. */
+  fun normalizeMisspelledDynamic(original: ByteArray?): ByteArray? {
+    if (original == null) return null
+    return try {
+      var misspelledFalse = false
+      BoundedPackXml.read(original, IconPackLimits(maxXmlBytes = MAX_BYTES, maxMappings = 256),
+        start = { name, attrs, depth ->
+          if (depth == 1) require(name == "IconTransform")
+          if (depth == 2 && name == "Config" && attrs["name"] == DYNAMIC && attrs["value"] == "fales") {
+            misspelledFalse = true
+          }
+        })
+      if (!misspelledFalse) return original
+      val document = DocumentBuilderFactory.newInstance().apply {
+        isNamespaceAware = true
+        isExpandEntityReferences = false
+      }.newDocumentBuilder().parse(ByteArrayInputStream(original))
+      val root = document.documentElement
+      require(root.nodeName == "IconTransform" && root.namespaceURI.isNullOrEmpty())
+      val configs = root.getElementsByTagName("Config")
+      for (i in 0 until configs.length) {
+        val element = configs.item(i) as org.w3c.dom.Element
+        if (element.getAttribute("name") == DYNAMIC && element.getAttribute("value") == "fales") {
+          element.setAttribute("value", "false")
+        }
+      }
+      ByteArrayOutputStream().also { out ->
+        TransformerFactory.newInstance().newTransformer().apply {
+          setOutputProperty(OutputKeys.ENCODING, "UTF-8")
+          setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no")
+        }.transform(DOMSource(document), StreamResult(out))
+      }.toByteArray().also { require(it.size <= MAX_BYTES) }
+    } catch (_: Exception) {
+      original
+    }
+  }
+
   fun complete(original: ByteArray?, systemMask: String, customMask: String? = null): ByteArray? {
     require(systemMask.length in 1..4096)
     customMask?.let { generated(it) }
