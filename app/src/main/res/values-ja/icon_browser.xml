@@ -163,7 +163,7 @@
   <string name="browser_icon_compare_hint">比較用のプレビューです。右の2つはアプリの元画像から描画します。切り取られた部分は復元できません。</string>
   <string name="adaptive_edit_open">元のアイコンの形とサイズを調整</string>
   <string name="adaptive_edit_protected">カスタム設定、元画像の保持、動的アイコンがある場合は置き換えません。</string>
-  <string name="adaptive_edit_notice">左はライト、右はダークのプレビューです。保存すると、このアプリの全エントリに元の画像を使います。</string>
+  <string name="adaptive_edit_notice">保存すると、このアプリの全エントリに元の画像を使います。</string>
   <string name="adaptive_edit_system">標準</string>
   <string name="adaptive_edit_hyper">OS 4</string>
   <string name="adaptive_edit_circle">円形</string>

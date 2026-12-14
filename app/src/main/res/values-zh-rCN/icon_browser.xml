@@ -163,7 +163,7 @@
   <string name="browser_icon_compare_hint">仅供对照。后两项分别从应用原图绘制，蒙版无法恢复已被裁掉的内容。</string>
   <string name="adaptive_edit_open">调整原图形状与大小</string>
   <string name="adaptive_edit_protected">已有自定义、保留原图或动态图标时，不直接替换。</string>
-  <string name="adaptive_edit_notice">预览从左到右为浅色和深色。保存后将以应用原图替换该包的图标，所有入口共用。</string>
+  <string name="adaptive_edit_notice">保存后将以应用原图替换该包的图标，所有入口共用。</string>
   <string name="adaptive_edit_system">默认</string>
   <string name="adaptive_edit_hyper">OS 4</string>
   <string name="adaptive_edit_circle">圆形</string>

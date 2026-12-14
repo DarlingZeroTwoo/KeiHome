@@ -163,7 +163,7 @@
   <string name="browser_icon_compare_hint">Preview only. Both APK samples use the app artwork. A mask cannot restore pixels already cropped.</string>
   <string name="adaptive_edit_open">Adjust original icon</string>
   <string name="adaptive_edit_protected">Custom, preserved and animated icons are protected from replacement.</string>
-  <string name="adaptive_edit_notice">Light and dark previews. Saving replaces this app’s icons with its original artwork for all launcher entries.</string>
+  <string name="adaptive_edit_notice">Saving replaces this app’s icons with its original artwork for all launcher entries.</string>
   <string name="adaptive_edit_system">Default</string>
   <string name="adaptive_edit_hyper">OS 4</string>
   <string name="adaptive_edit_circle">Circle</string>
