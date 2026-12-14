@@ -3,6 +3,7 @@ package os.kei.hyper.home.status
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
@@ -10,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.zip.ZipFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -18,8 +20,24 @@ import org.junit.Test
 import os.kei.hyper.home.data.*
 import os.kei.hyper.home.iconpack.*
 
-/** Opt-in, preparation only. Never import the MTZ or edit the user's selection store. */
+/** Never import the MTZ or edit the user's selection store. */
 class AdaptivePublicationDeviceTest {
+  @Test fun resourceKeyTracksTheQualifiersUsedToRenderAppIcons() {
+    val original = Configuration(InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration).apply {
+      setLocale(Locale.US)
+      uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
+    }
+    val key = adaptiveResourceKey(original)
+    fun changed(edit: Configuration.() -> Unit) = adaptiveResourceKey(Configuration(original).apply(edit))
+    assertEquals(key, changed {})
+    assertNotEquals(key, changed { setLocale(Locale.JAPAN) })
+    assertNotEquals(key, changed { densityDpi += 80 })
+    assertNotEquals(key, changed {
+      uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+    })
+    assertEquals(key, adaptiveResourceKey(original))
+  }
+
   @Test fun repeatedEditMatchesIndependentFullPublication() {
     val source = InstrumentationRegistry.getArguments().getString("adaptiveSource")
     assumeNotNull(source)
