@@ -106,3 +106,16 @@ internal class AdaptivePublication(
     }
   }
 }
+
+// Configuration.toString() includes the OEM theme-change counter, the global
+// sequence and window state. Applying the previous icons changes those values.
+// Bind to resource qualifiers instead. The APK inventory and source bytes are
+// verified separately, and this path never uses active-theme icon overlays.
+internal fun adaptiveResourceKey(config: android.content.res.Configuration): String = with(config) {
+  listOf(
+    locales.toLanguageTags(), layoutDirection, mcc, mnc, densityDpi, fontScale.toRawBits(),
+    fontWeightAdjustment, screenLayout, uiMode, colorMode, orientation, smallestScreenWidthDp,
+    screenWidthDp, screenHeightDp, touchscreen, keyboard, keyboardHidden, hardKeyboardHidden,
+    navigation, navigationHidden, grammaticalGender,
+  ).joinToString("|")
+}

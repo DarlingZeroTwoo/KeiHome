@@ -399,13 +399,13 @@ internal object IconPackHandoffs {
               }
               val key = AdaptivePublication.fingerprint(
                 installed, systemAppNameMatching.toString(),
-                "adaptive-v2", installedOnly.toString(), effectiveDimming.toString(),
+                "adaptive-v3", installedOnly.toString(), effectiveDimming.toString(),
                 extraIcons.sorted().joinToString("\n"), effectiveFallback.toString(), pack.displayName, os.kei.hyper.home.BuildConfig.VERSION_CODE.toString(),
                 IconBuildInventory.sourceIdentity(pack), sha256(baseIconsFile) { caller.ensureActive() },
                 targets.joinToString("\n") { it.flattened }, names.sorted().joinToString("\n"),
                 iconMask.identity, mappings.bits.toString(), systemFallback.toString(), extraIconStyle.name,
                 dynamicIconIdleRate.toString(), includePalette.toString(), pack.description.toString(),
-                context.resources.configuration.toString(), pkg,
+                adaptiveResourceKey(context.resources.configuration), pkg,
               )
               AdaptivePublication(context.cacheDir, key, custom.selections.single(),
                 CustomIconResources.retarget(resources, names), repository.archiveLimits)
