@@ -14,6 +14,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.core.view.WindowCompat
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -133,11 +134,17 @@ fun KeiHomeTheme(content: @Composable () -> Unit) {
     AppAppearance.DARK -> true
   }
   val activity = LocalActivity.current
+  val configuration = LocalConfiguration.current
   LaunchedEffect(appearance) {
     os.kei.hyper.home.AppLaunchAppearance.synchronize(context.applicationContext, appearance)
   }
   SideEffect {
+    // Re-sync after configuration changes so EdgeToEdge's uiMode listener cannot re-enable contrast scrims
+    // or revert an explicit in-app Light/Dark override.
+    configuration.uiMode
     activity?.window?.let { window ->
+      window.isStatusBarContrastEnforced = false
+      window.isNavigationBarContrastEnforced = false
       WindowCompat.getInsetsController(window, window.decorView).apply {
         isAppearanceLightStatusBars = !dark
         isAppearanceLightNavigationBars = !dark

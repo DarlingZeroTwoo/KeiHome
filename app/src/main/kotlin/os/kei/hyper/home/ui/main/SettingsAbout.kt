@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -180,8 +179,12 @@ internal fun AboutScreen(model: HomeViewModel, onBack: () -> Unit, onOpenNotices
             .then(if (hapticEnabled) Modifier.scrollEndHaptic() else Modifier)
             .overScrollVertical()
             .verticalScroll(aboutScroll, overscrollEffect = null)
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = insets.calculateTopPadding()),
+            .padding(
+              start = 16.dp,
+              end = 16.dp,
+              top = insets.calculateTopPadding(),
+              bottom = insets.calculateBottomPadding(),
+            ),
         ) {
           Box(Modifier.fillMaxWidth().height(heroHeight).onSizeChanged { heroHeightPx = it.height },
             contentAlignment = Alignment.Center) { AboutHero(model, scrollProgress = scrollProgress) }
