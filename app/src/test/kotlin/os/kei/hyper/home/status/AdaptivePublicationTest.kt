@@ -18,6 +18,9 @@ class AdaptivePublicationTest {
     "token", "a".repeat(64), 50)
   private val second = first.copy(sourceEntry = "SYSTEM:90", digest = "b".repeat(64))
 
+  private fun publication(key: String, item: CustomIconSelection, icons: Map<String, ByteArray>) =
+    AdaptivePublication(temp.root, key, listOf(AdaptivePublication.Edit(item, icons)), IconPackLimits())
+
   @Test fun boundsAndUnknownSelections() {
     assertEquals(AdaptiveEdit(AdaptiveShape.CIRCLE, 79), AdaptiveEdit.from(first))
     assertNull(AdaptiveEdit.from(first.copy(sourceId = "other")))
@@ -66,8 +69,8 @@ class AdaptivePublicationTest {
     val base = full(previous, before)
     val expected = full(next, after)
     val output = temp.newFile()
-    AdaptivePublication(temp.root, "fixture", previous, before, limits).remember(base, sha256(base)) {}
-    assertTrue(AdaptivePublication(temp.root, "fixture", next, after, limits).patch(output) {})
+    publication("fixture", previous, before).remember(base, sha256(base)) {}
+    assertTrue(publication("fixture", next, after).patch(output) {})
     ZipFile(output).use { actual ->
       ZipFile(expected).use { reference ->
         assertEquals(reference.size(), actual.size())
@@ -102,10 +105,10 @@ class AdaptivePublicationTest {
         zip.putNextEntry(ZipEntry(name)); zip.write(data); zip.closeEntry()
       }
     }
-    val seed = AdaptivePublication(temp.root, "base", first, original, IconPackLimits())
+    val seed = publication("base", first, original)
     seed.remember(file, sha256(file)) {}
     fun patch(key: String, payload: Map<String, ByteArray>, out: File = temp.newFile()) =
-      AdaptivePublication(temp.root, key, second, payload, IconPackLimits()).patch(out) {}
+      publication(key, second, payload).patch(out) {}
     assertFalse(patch("new-targets", resources))
     assertFalse(patch("base", resources - resources.keys.first()))
     val out = temp.newFile()
@@ -119,5 +122,80 @@ class AdaptivePublicationTest {
     }
     File(temp.root, "adaptive-base.zip").appendBytes(byteArrayOf(1))
     assertFalse(patch("base", resources))
+  }
+
+  @Test fun alternateTwoEditsWithoutRollingBackTheOtherPackage() {
+    val other = "os.test.second"
+    val otherNames = setOf(other, "$other.Launcher")
+    fun edit(pkg: String, aliases: Set<String>, c: Char): AdaptivePublication.Edit {
+      val item = first.copy(packageName = pkg, digest = c.toString().repeat(64))
+      return AdaptivePublication.Edit(item, aliases.flatMap { name ->
+        listOf("", "nightmode/").map { mode ->
+          "${mode}res/drawable-xxhdpi/$name.png" to "$mode$name$c".toByteArray()
+        }
+      }.toMap())
+    }
+    val a = edit(pkg, names, 'a')
+    val b = edit(other, otherNames, 'b')
+    val newA = edit(pkg, names, 'c')
+    val newB = edit(other, otherNames, 'd')
+    fun plan(vararg items: AdaptivePublication.Edit) =
+      AdaptivePublication(temp.root, "multi", items.toList(), IconPackLimits())
+    fun full(x: AdaptivePublication.Edit, y: AdaptivePublication.Edit): Map<String, ByteArray> {
+      val selected = listOf(x.selection, y.selection)
+      val proof = MappingProvenance.Snapshot(customApplied = names + otherNames, shapedNames = names + otherNames,
+        customDigests = selected.associate { it.packageName to it.digest })
+      val manifest = IconGenerationManifest(schemaVersion = IconGenerationManifest.CURRENT_SCHEMA,
+        customIconIdentity = CustomIconSnapshot(selected, emptyMap()).identity)
+      return x.replacements + y.replacements + mapOf(
+        "res/drawable-xxhdpi/unrelated.app.png" to byteArrayOf(3, 7, 8),
+        MappingProvenance.PATH to MappingProvenance.encode(proof),
+        IconGenerationManifest.PATH to manifest.encode(),
+      )
+    }
+    fun seed(contents: Map<String, ByteArray>) {
+      val file = temp.newFile()
+      ZipOutputStream(file.outputStream()).use { zip ->
+        for ((path, data) in contents) {
+          zip.putNextEntry(ZipEntry(path))
+          zip.write(data)
+          zip.closeEntry()
+        }
+      }
+      plan(a, b).remember(file, sha256(file)) {}
+    }
+    fun advance(x: AdaptivePublication.Edit, y: AdaptivePublication.Edit) {
+      val output = temp.newFile()
+      val next = plan(y, x)
+      assertTrue(next.patch(output) {})
+      ZipFile(output).use { archive ->
+        val expected = full(x, y)
+        assertEquals(expected.keys, archive.entries().asSequence().map { it.name }.toSet())
+        for ((path, bytes) in expected) {
+          assertArrayEquals(path, bytes, archive.getInputStream(archive.getEntry(path)).use { it.readBytes() })
+        }
+      }
+      next.remember(output, sha256(output)) {}
+    }
+    seed(full(a, b) + (IconGenerationManifest.PATH to full(newA, b).getValue(IconGenerationManifest.PATH)))
+    assertFalse(plan(newA, b).patch(temp.newFile()) {})
+    seed(full(a, b))
+    assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+      plan(newA, b).patch(temp.newFile()) { throw kotlinx.coroutines.CancellationException("cancel during digest") }
+    }
+    assertFalse(plan(a, b, b).patch(temp.newFile()) {})
+    assertFalse(plan(a, AdaptivePublication.Edit(b.selection.copy(sourceId = "pack"), b.replacements))
+      .patch(temp.newFile()) {})
+    assertFalse(plan(newA, newB).patch(temp.newFile()) {})
+    assertFalse(plan(newA).patch(temp.newFile()) {})
+    assertFalse(plan(a, edit(other, otherNames + pkg, 'd')).patch(temp.newFile()) {})
+    // Swapping aliases keeps the same name union and must still invalidate the cache.
+    assertFalse(plan(edit(pkg, setOf(pkg, "$other.Launcher"), 'c'),
+      edit(other, setOf(other, "$pkg.MainActivity"), 'b')).patch(temp.newFile()) {})
+    advance(a, b)
+    advance(newA, b)
+    advance(newA, newB)
+    advance(a, newB)
+    advance(a, b)
   }
 }

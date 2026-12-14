@@ -61,14 +61,15 @@ class AdaptivePublicationDeviceTest {
         val prefs = AppPreferences.get(app).state.value
         val user = requireNotNull(app.getSystemService(UserManager::class.java))
           .getSerialNumberForUser(Process.myUserHandle())
-        val target = InstalledIconCapability("Self", app.packageName, user, true,
-          IconCapabilityStatus.UNKNOWN, IconCapabilityStatus.UNKNOWN)
+        val other = InstrumentationRegistry.getArguments().getString("secondAdaptivePackage")
         val renderer = IconPreviewRepository(app)
-        suspend fun edit(percent: Int) {
+        suspend fun edit(percent: Int, pkg: String = app.packageName) {
+          val target = InstalledIconCapability("Sample", pkg, user, true,
+            IconCapabilityStatus.UNKNOWN, IconCapabilityStatus.UNKNOWN)
           val edit = AdaptiveEdit(AdaptiveShape.CIRCLE, percent)
           val preview = requireNotNull(renderer.edited(target, edit))
-          CustomIconStore.editAdaptive(isolated, target.packageName, "Self", "Preview",
-            CustomIconStore.selections(isolated).singleOrNull(), edit,
+          CustomIconStore.editAdaptive(isolated, pkg, "Sample", "Preview",
+            CustomIconStore.selections(isolated).singleOrNull { it.packageName == pkg }, edit,
             adaptiveEditResources(requireNotNull(preview.light), requireNotNull(preview.dark)))
         }
         suspend fun publish(hit: Boolean): Map<String, String> {
@@ -114,16 +115,34 @@ class AdaptivePublicationDeviceTest {
             "dimming=${prefs.darkIconDimmingConfig}")
           return entries
         }
+        suspend fun compareFull(candidate: Map<String, String>) {
+          assertTrue(File(root, "adaptive-base.zip").delete())
+          val reference = publish(false)
+          assertEquals(reference.keys, candidate.keys)
+          for ((name, digest) in reference) assertEquals(name, digest, candidate[name])
+        }
         edit(79)
+        if (other != null) {
+          require(other != app.packageName)
+          edit(85, other)
+        }
         val first = publish(false)
         edit(108)
         val second = publish(true)
         assertNotEquals(first["res/drawable-xxhdpi/${app.packageName}.png"],
           second["res/drawable-xxhdpi/${app.packageName}.png"])
-        assertTrue(File(root, "adaptive-base.zip").delete())
-        val reference = publish(false)
-        assertEquals(reference.keys, second.keys)
-        for ((name, digest) in reference) assertEquals(name, digest, second[name])
+        if (other == null) compareFull(second) else {
+          edit(102, other)
+          val third = publish(true)
+          assertEquals(second["res/drawable-xxhdpi/${app.packageName}.png"],
+            third["res/drawable-xxhdpi/${app.packageName}.png"])
+          assertNotEquals(second["res/drawable-xxhdpi/$other.png"], third["res/drawable-xxhdpi/$other.png"])
+          compareFull(third)
+          edit(79)
+          edit(85, other)
+          val restored = publish(false)
+          for ((name, digest) in first) assertEquals(name, digest, restored[name])
+        }
       }
     } finally {
       previews.clear()

@@ -24,8 +24,12 @@ internal data class CustomIconSnapshot(
   val selections: List<CustomIconSelection>, val resources: Map<String, Map<String, ByteArray>>,
 ) {
   val packages = selections.mapTo(linkedSetOf()) { it.packageName }
-  val identity: String? = if (selections.isEmpty()) null else CustomIconStore.digest(
-    selections.sortedBy { it.packageName }.joinToString("\n") { "${it.packageName}:${it.digest}" }.toByteArray())
+  val identity = identityFor(selections.associate { it.packageName to it.digest })
+
+  companion object {
+    fun identityFor(digests: Map<String, String>): String? = if (digests.isEmpty()) null else CustomIconStore.digest(
+      digests.toSortedMap().entries.joinToString("\n") { (pkg, digest) -> "$pkg:$digest" }.toByteArray())
+  }
 }
 
 /** Durable user choices, separate from disposable pack caches. Publication and reads share one lock. */

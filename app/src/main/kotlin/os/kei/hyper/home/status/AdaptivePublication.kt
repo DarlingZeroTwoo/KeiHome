@@ -8,19 +8,32 @@ import os.kei.hyper.home.iconpack.*
 
 /**
  * Reuse only a previously validated local handoff, never an archive read from the live theme.
- * The same single edit must own exactly the same aliases. A miss runs the full publisher.
+ * At most one saved edit may change. Each must keep its own aliases. A miss runs the full publisher.
  */
 internal class AdaptivePublication(
   private val directory: File,
-  private val fingerprint: String,
-  private val selection: CustomIconSelection,
-  private val replacements: Map<String, ByteArray>,
+  sourceKey: String,
+  private val edits: List<Edit>,
   private val limits: IconPackLimits,
 ) {
+  class Edit(val selection: CustomIconSelection, val replacements: Map<String, ByteArray>) {
+    val pkg = selection.packageName
+    val names = replacements.keys.mapNotNullTo(linkedSetOf(), NativeArchivePaths::owner)
+  }
+
   private val base = File(directory, "adaptive-base.zip")
   private val receipt = File(directory, "adaptive-base.sha256")
-  private val names = replacements.keys.mapNotNullTo(linkedSetOf(), NativeArchivePaths::owner)
-  private val identity = CustomIconSnapshot(listOf(selection), emptyMap()).identity
+  private val names = edits.flatMapTo(hashSetOf()) { it.names }
+  private val digests = edits.associate { it.pkg to it.selection.digest }
+  private val independent = edits.isNotEmpty() && digests.size == edits.size &&
+    names.size == edits.sumOf { it.names.size } && edits.all { edit ->
+      edit.pkg in edit.names && AdaptiveEdit.from(edit.selection) != null &&
+        edit.replacements.keys.all { NativeArchivePaths.owner(it) != null }
+    }
+  // A flat union would allow an activity alias to change owners without invalidating the base.
+  private val fingerprint = fingerprint(sourceKey, edits.sortedBy { it.pkg }.joinToString("\n") {
+    it.pkg + ":" + it.names.sorted().joinToString(",")
+  })
 
   private fun ZipFile.read(path: String, limit: Int): ByteArray {
     val entry = requireNotNull(getEntry(path))
@@ -29,6 +42,7 @@ internal class AdaptivePublication(
   }
 
   fun patch(output: File, check: () -> Unit): Boolean = synchronized(lock) {
+    if (!independent) return false
     if (output.absoluteFile == base.absoluteFile || output.exists() && output.length() != 0L) return false
     if (!base.isFile || !receipt.isFile || receipt.length() !in 1..256 ||
       base.length() !in 1..limits.maxInputBytes) return false
@@ -38,15 +52,19 @@ internal class AdaptivePublication(
       val changed = ZipFile(base).use { archive ->
         val generation = IconGenerationManifest.decode(archive.read(IconGenerationManifest.PATH, IconGenerationManifest.MAX_BYTES))
         val provenance = requireNotNull(MappingProvenance.decode(archive.read(MappingProvenance.PATH, MappingProvenance.MAX_BYTES)))
-        val pkg = selection.packageName
-        if (generation.schemaVersion != IconGenerationManifest.CURRENT_SCHEMA || generation.colorOsPackages.isNotEmpty() || generation.customIconIdentity == null ||
-          provenance.shapedNames != names || provenance.customApplied != names || provenance.customDigests.keys != setOf(pkg) ||
-          provenance.dynamicPorted.isNotEmpty() || !independentOwners(pkg, names, provenance)) return false
-        val old = archive.entries().asSequence().map { it.name }.filter { NativeArchivePaths.owner(it) in names }.toSet()
-        if (old != replacements.keys) return false
-        replacements + mapOf(
-          IconGenerationManifest.PATH to generation.copy(customIconIdentity = identity).encode(),
-          MappingProvenance.PATH to MappingProvenance.encode(provenance.copy(customDigests = mapOf(pkg to selection.digest))),
+        if (generation.schemaVersion != IconGenerationManifest.CURRENT_SCHEMA || generation.colorOsPackages.isNotEmpty() ||
+          provenance.shapedNames != names || provenance.customApplied != names || provenance.customDigests.keys != digests.keys ||
+          generation.customIconIdentity != CustomIconSnapshot.identityFor(provenance.customDigests) ||
+          provenance.dynamicPorted.isNotEmpty()) return false
+        val delta = edits.filter { provenance.customDigests[it.pkg] != it.selection.digest }
+        if (delta.size > 1) return false
+        val edit = delta.singleOrNull() ?: return@use emptyMap<String, ByteArray>()
+        if (!independentOwners(edit.pkg, edit.names, provenance)) return false
+        val old = archive.entries().asSequence().map { it.name }.filter { NativeArchivePaths.owner(it) in edit.names }.toSet()
+        if (old != edit.replacements.keys) return false
+        edit.replacements + mapOf(
+          IconGenerationManifest.PATH to generation.copy(customIconIdentity = CustomIconSnapshot.identityFor(digests)).encode(),
+          MappingProvenance.PATH to MappingProvenance.encode(provenance.copy(customDigests = digests)),
         )
       }
       RawIconArchive.write(base, output, replacements = changed, check = check,
@@ -62,13 +80,13 @@ internal class AdaptivePublication(
 
   /** Retain at most one cache entry. Any interruption leaves a miss, never an unchecked base. */
   fun remember(file: File, digest: String, check: () -> Unit): Unit = synchronized(lock) {
-    if (file.length() !in 1..MAX_CACHE_BYTES || !digest.matches(Regex("[a-f0-9]{64}"))) return
+    if (!independent || file.length() !in 1..MAX_CACHE_BYTES || !digest.matches(Regex("[a-f0-9]{64}"))) return
     try {
       ZipFile(file).use { zip ->
-        if (replacements.any { (path, bytes) ->
-            check()
-            !zip.read(path, bytes.size).contentEquals(bytes)
-          }) return
+        for (edit in edits) for ((path, bytes) in edit.replacements) {
+          check()
+          if (!zip.read(path, bytes.size).contentEquals(bytes)) return
+        }
       }
       if (receipt.exists() && !receipt.delete()) return
       if (!file.renameTo(base)) return

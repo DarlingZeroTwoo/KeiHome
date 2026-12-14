@@ -368,25 +368,33 @@ internal object IconPackHandoffs {
           var hasLegacyShapeStyle = false
           var hasFullMask = false
           val edits = custom.selections.filter { AdaptiveEdit.from(it) != null }.mapTo(hashSetOf()) { it.packageName }
-          fun launcherClasses(pkg: String): List<String> =
-            context.packageManager.queryIntentActivities(
-              android.content.Intent(android.content.Intent.ACTION_MAIN)
-                .addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage(pkg),
-              android.content.pm.PackageManager.ResolveInfoFlags.of(0)
-            ).mapNotNull { it.activityInfo?.name }
+          // Bind the fast path and full writer to the same set of installed activity aliases.
+          val launcherByPkg by lazy(LazyThreadSafetyMode.NONE) {
+            custom.resources.keys.associateWith { pkg ->
+              try {
+                context.packageManager.queryIntentActivities(
+                  android.content.Intent(android.content.Intent.ACTION_MAIN)
+                    .addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage(pkg),
+                  android.content.pm.PackageManager.ResolveInfoFlags.of(0)
+                ).mapNotNull { it.activityInfo?.name }
+              } catch (_: SecurityException) { emptyList() }
+            }
+          }
+          val plannedNamesByPkg by lazy(LazyThreadSafetyMode.NONE) {
+            launcherByPkg.mapValues { (pkg, classes) -> CustomIconResources.nativeNames(pkg, targets, classes) }
+          }
           val incremental = if (
-            edits.size == 1 && custom.selections.size == 1 && isNative && pack.source is IconPackSource.Imported &&
+            edits.isNotEmpty() && edits.size == custom.selections.size && isNative && pack.source is IconPackSource.Imported &&
             !runMonet &&
             colorOsFallback == null && pack.colorOsProfile == null && (effectiveFallback == null || effectiveFallback == SystemIconFallback.DEFAULT) &&
             preserved.isEmpty() && baseIconsFile.length() <= 128L * 1024 * 1024
           ) {
-            val pkg = edits.single()
-            val classes = try { launcherClasses(pkg) } catch (_: SecurityException) { emptyList() }
-            val resources = custom.resources.getValue(pkg)
             // A dimmed selector can have different PNGs and a different path set. Only
             // reuse edits exempt from dimming under the same policy as the full writer.
-            if (classes.isEmpty() || effectiveDimming.shouldDim(customResourcesHaveDistinctDark(resources))) null else {
-              val names = CustomIconResources.nativeNames(pkg, targets, classes)
+            if (edits.any { pkg ->
+                launcherByPkg[pkg].isNullOrEmpty() ||
+                  effectiveDimming.shouldDim(customResourcesHaveDistinctDark(custom.resources.getValue(pkg)))
+              }) null else {
               val installed = context.packageManager.getInstalledApplications(
                 android.content.pm.PackageManager.ApplicationInfoFlags.of(0)
               ).sortedBy { it.packageName }.joinToString("\n") { info ->
@@ -399,16 +407,20 @@ internal object IconPackHandoffs {
               }
               val key = AdaptivePublication.fingerprint(
                 installed, systemAppNameMatching.toString(),
-                "adaptive-v3", installedOnly.toString(), effectiveDimming.toString(),
+                "adaptive-v4", installedOnly.toString(), effectiveDimming.toString(),
                 extraIcons.sorted().joinToString("\n"), effectiveFallback.toString(), pack.displayName, os.kei.hyper.home.BuildConfig.VERSION_CODE.toString(),
                 IconBuildInventory.sourceIdentity(pack), sha256(baseIconsFile) { caller.ensureActive() },
-                targets.joinToString("\n") { it.flattened }, names.sorted().joinToString("\n"),
+                targets.joinToString("\n") { it.flattened },
                 iconMask.identity, mappings.bits.toString(), systemFallback.toString(), extraIconStyle.name,
                 dynamicIconIdleRate.toString(), includePalette.toString(), pack.description.toString(),
-                adaptiveResourceKey(context.resources.configuration), pkg,
+                adaptiveResourceKey(context.resources.configuration),
               )
-              AdaptivePublication(context.cacheDir, key, custom.selections.single(),
-                CustomIconResources.retarget(resources, names), repository.archiveLimits)
+              val candidates = custom.selections.map { item ->
+                val pkg = item.packageName
+                AdaptivePublication.Edit(item,
+                  CustomIconResources.retarget(custom.resources.getValue(pkg), plannedNamesByPkg.getValue(pkg)))
+              }
+              AdaptivePublication(context.cacheDir, key, candidates, repository.archiveLimits)
             }
           } else null
           val reused = incremental?.patch(publishedIcons) { caller.ensureActive() } == true
@@ -563,18 +575,6 @@ internal object IconPackHandoffs {
                       provenance.copy(names = provenance.names.filterNotTo(linkedSetOf(), customExclusions::containsName)).encode(),
                     )
                   }
-                }
-                val launcherByPkg = custom.resources.keys.associateWith { packageName ->
-                  try {
-                    launcherClasses(packageName)
-                  } catch (_: SecurityException) {
-                    emptyList()
-                  }
-                }
-                val plannedNamesByPkg = custom.resources.keys.associateWith { packageName ->
-                  os.kei.hyper.home.iconpack.CustomIconResources.nativeNames(
-                    packageName, targets, launcherByPkg[packageName].orEmpty(),
-                  )
                 }
                 val combinedOwners = overlay.paths().mapNotNullTo(hashSetOf()) {
                   os.kei.hyper.home.iconpack.CustomIconResources.owner(it)
@@ -974,11 +974,13 @@ internal object IconPackHandoffs {
               context.getString(os.kei.hyper.home.R.string.pack_local_apply_unavailable) + "\n" + failure.message,
               failure)
           }
-          if (!reused) incremental?.remember(publishedIcons, mtzResult.iconsSha256) { caller.ensureActive() }
+          // The next edit may be for a different app. Keep the just-validated archive as its base.
+          incremental?.remember(publishedIcons, mtzResult.iconsSha256) { caller.ensureActive() }
           val validateMs = (System.nanoTime() - validateStartNs) / 1_000_000L
           val totalMs = (System.nanoTime() - prepareStartNs) / 1_000_000L
+          val maskSummary = if (reused) "maskResources=reused" else "legacyStyle=$hasLegacyShapeStyle fullMask=$hasFullMask"
           val summary = "Prepared ${pack.format} singleEditReuse=$reused maskMode=${iconMask.effectiveMode} " +
-            "legacyStyle=$hasLegacyShapeStyle fullMask=$hasFullMask appearance=$sourceAppearance " +
+            "$maskSummary appearance=$sourceAppearance " +
             "size=${mtzResult.archiveSize}B total=${totalMs}ms " +
             "(mask=${maskMs}ms monet=${monetMs}ms rawWrite=${rawWriteMs}ms mtz=${mtzMs}ms validate=${validateMs}ms)"
           val _ = runCatching { android.util.Log.i("KeiHomePackImport", summary) }
