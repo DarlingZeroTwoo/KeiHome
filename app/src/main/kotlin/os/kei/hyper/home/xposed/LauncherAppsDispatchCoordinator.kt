@@ -393,6 +393,7 @@ internal class LauncherAppsDispatchCoordinator(
           try {
             val requestedPackages = generations.packages(generation)
             val fullRefresh = generations.needsFullRefresh(generation)
+            if (!refreshCurrent(generation)) return
             val activities = queryIconOwners(requestedPackages, { it: android.content.pm.LauncherActivityInfo ->
               it.componentName.packageName
             }) { name -> launcherApps.getActivityList(name, user) }

@@ -387,6 +387,10 @@ internal class NativeMonetClient {
             // A lost ACK can follow a commit. All commands set idempotent policy state.
             checkActive()
             greeting = null
+          } catch (_: IllegalArgumentException) {
+            // Stale /proc identity after PID reuse must retire the parked lease and reconnect.
+            checkActive()
+            greeting = null
           }
         } else {
           NativeMonetSocketBroker.release(parked.lease)
@@ -435,21 +439,26 @@ internal class NativeMonetClient {
           // set retires this lease. The ordinary one-reconnect path reads a new greeting.
           NativeMonetProtocol.confirmCapabilities(connection.inputStream, connection.outputStream,
             caps, beforeIo, isCurrent)
-          greeting = parked.greeting
           NativeMonetProtocol.exchangeOnEstablished(connection.inputStream, connection.outputStream,
-            caps, null, beforeIo, isCurrent, onFailure, readinessCapability = command.readinessCapability)
+            caps, null, beforeIo, isCurrent, onFailure, readinessCapability = command.readinessCapability,
+            onGreeting = { greeting = parked.greeting })
         } else {
           stage = "native policy ACK"
-          greeting = parked.greeting
           NativeMonetProtocol.exchangeOnEstablished(connection.inputStream, connection.outputStream,
             parked.greeting.capabilities, requireNotNull(request), beforeIo, isCurrent, onFailure,
-            ::markWriteAttempt, allowDockOnlyGlass = command.allowDockOnlyGlassFallback)
+            ::markWriteAttempt, onGreeting = { greeting = parked.greeting },
+            allowDockOnlyGlass = command.allowDockOnlyGlassFallback)
         }
         val authenticated = greeting
         if (!accepted) {
           // A client-side capability rejection wrote zero bytes; keep a healthy persistent
-          // connection parked so unsupported optional features do not thrash reconnects.
-          if (parked != null && !writeAttempted &&
+          // connection parked so unsupported optional features do not thrash reconnects,
+          // except for lazily loaded MAML library capabilities whose bits can appear later.
+          val lazyCapability = command.readinessCapability and
+            (NativeMonetProtocol.MAML_ZIP_SHARE_CAPABILITY or NativeMonetProtocol.MAML_ZIP_RELEASE_CAPABILITY)
+          val missingLazyCapability = lazyCapability != 0 &&
+            (authenticated == null || authenticated.capabilities and lazyCapability != lazyCapability)
+          if (parked != null && !writeAttempted && !missingLazyCapability &&
             authenticated != null &&
             authenticated.capabilities and NativeMonetProtocol.PERSISTENT_CHANNEL_CAPABILITY != 0 &&
             !acquired.closed && isCurrent()

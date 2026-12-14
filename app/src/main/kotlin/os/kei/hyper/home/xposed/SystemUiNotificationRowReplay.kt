@@ -61,10 +61,7 @@ internal class SystemUiNotificationRowReplay(
       }
       return@synchronized false
     }
-    if (existing != null) {
-      if (existing.rebinding) return@synchronized false
-      return@synchronized false
-    }
+    if (existing != null) return@synchronized false
     if (rows.size >= 64) {
       val detached = rows.indexOfFirst { !it.rebinding && it.view.get()?.isAttachedToWindow == false }
       if (detached < 0) return@synchronized false
@@ -104,12 +101,10 @@ internal class SystemUiNotificationRowReplay(
       try {
         rebind.invoke(row)
       } catch (error: InvocationTargetException) {
-        synchronized(lock) {
-          entry.rebinding = false
-        }
         throw error.targetException
+      } finally {
+        synchronized(lock) { entry.rebinding = false }
       }
-      synchronized(lock) { entry.rebinding = false }
       count++
     }
     return count

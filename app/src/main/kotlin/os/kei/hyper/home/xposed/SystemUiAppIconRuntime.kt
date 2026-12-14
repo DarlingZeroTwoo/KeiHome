@@ -735,7 +735,11 @@ internal class SystemUiAppIconRuntime(
       false
     }
     // A false result still owns a worker/receiver. Keep it reachable for retirement retry.
-    if (stoppedCache) cache = null
+    if (stoppedCache) {
+      cache = null
+      replayGate.clearAll()
+      replayGate.removeCallbacks(refreshNative)
+    }
     return stoppedCache && stoppedStatus
   }
 

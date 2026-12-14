@@ -10,14 +10,29 @@ import android.view.Display
 /** Rebuilding Home can remove its root task and uncover the app behind it while asleep. */
 internal data class LauncherTask(val id: Int, val user: Int, val home: Boolean)
 
-internal fun replacementHome(before: List<LauncherTask>, after: List<LauncherTask>, user: Int): Int? {
-  val original = before.firstOrNull() ?: return null
-  val underlying = before.getOrNull(1) ?: return null
-  if (!original.home || original.user != user || underlying.home || underlying.user != user ||
-      after.firstOrNull() != underlying || after.any { it.id == original.id }) return null
-  val replacement = after.singleOrNull { it.home } ?: return null
-  return replacement.id.takeIf { replacement.user == user && it >= 0 && before.none { old -> old.id == it } }
+internal enum class HomeRestoreOutcome { RESTORED, WAIT, ABORT }
+
+internal fun replacementHomeState(
+  before: List<LauncherTask>,
+  after: List<LauncherTask>,
+  user: Int,
+): Pair<HomeRestoreOutcome, Int?> {
+  val original = before.firstOrNull() ?: return HomeRestoreOutcome.ABORT to null
+  val underlying = before.getOrNull(1) ?: return HomeRestoreOutcome.ABORT to null
+  if (!original.home || original.user != user || underlying.home) return HomeRestoreOutcome.ABORT to null
+  if (after.firstOrNull() == original) return HomeRestoreOutcome.WAIT to null
+  if (after.firstOrNull() != underlying) return HomeRestoreOutcome.ABORT to null
+  if (after.any { it.id == original.id }) return HomeRestoreOutcome.WAIT to null
+  val userHomes = after.filter { it.home && it.user == user }
+  if (userHomes.isEmpty()) return HomeRestoreOutcome.WAIT to null
+  val replacement = userHomes.singleOrNull() ?: return HomeRestoreOutcome.ABORT to null
+  val id = replacement.id.takeIf { it >= 0 && before.none { old -> old.id == it } }
+    ?: return HomeRestoreOutcome.ABORT to null
+  return HomeRestoreOutcome.RESTORED to id
 }
+
+internal fun replacementHome(before: List<LauncherTask>, after: List<LauncherTask>, user: Int): Int? =
+  replacementHomeState(before, after, user).second
 
 @Suppress("DEPRECATION")
 internal class LauncherTaskReturn private constructor(
@@ -27,13 +42,16 @@ internal class LauncherTaskReturn private constructor(
   private val before: List<LauncherTask>,
 ) {
   @SuppressLint("MissingPermission") // Lint checks the APK manifest, not the system_server identity checked below.
-  fun restoreIfUncovered(stillAsleep: () -> Boolean): Boolean {
-    val id = replacementHome(before, snapshot(manager), user) ?: return false
+  fun restoreIfUncovered(stillAsleep: () -> Boolean): HomeRestoreOutcome {
+    val (outcome, id) = replacementHomeState(before, snapshot(manager), user)
+    if (outcome != HomeRestoreOutcome.RESTORED || id == null) return outcome
     // Only the system_server monitor may restore tasks. The app requests no task permission.
-    if (context.checkSelfPermission(Manifest.permission.REORDER_TASKS) != PackageManager.PERMISSION_GRANTED) return false
-    if (!stillAsleep()) return false
+    if (context.checkSelfPermission(Manifest.permission.REORDER_TASKS) != PackageManager.PERMISSION_GRANTED) {
+      return HomeRestoreOutcome.ABORT
+    }
+    if (!stillAsleep()) return HomeRestoreOutcome.ABORT
     manager.moveTaskToFront(id, ActivityManager.MOVE_TASK_NO_USER_ACTION)
-    return true
+    return HomeRestoreOutcome.RESTORED
   }
 
   companion object {

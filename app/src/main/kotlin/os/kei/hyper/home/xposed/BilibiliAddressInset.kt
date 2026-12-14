@@ -2,11 +2,14 @@ package os.kei.hyper.home.xposed
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Application
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.os.Bundle
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.view.WindowManager
 
 /** The transparent address host ends its opaque Compose surface above the gesture area. */
 internal class BilibiliAddressInset(
@@ -19,6 +22,17 @@ internal class BilibiliAddressInset(
   private var showing = false
   private var closed = false
   private var selected = false
+  private val lifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
+    override fun onActivityCreated(a: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivityStarted(a: Activity) = Unit
+    override fun onActivityResumed(a: Activity) = Unit
+    override fun onActivityPaused(a: Activity) = Unit
+    override fun onActivityStopped(a: Activity) = Unit
+    override fun onActivitySaveInstanceState(a: Activity, outState: Bundle) = Unit
+    override fun onActivityDestroyed(a: Activity) {
+      if (a === activity) close()
+    }
+  }
 
   @SuppressLint("DiscouragedApi")
   private fun resource(name: String, type: String) =
@@ -28,6 +42,7 @@ internal class BilibiliAddressInset(
   private val backgroundId = resource("Bg1", "color")
 
   fun attach(enabled: Boolean) {
+    activity.registerActivityLifecycleCallbacks(lifecycleCallbacks)
     decor.addOnAttachStateChangeListener(this)
     decor.viewTreeObserver.addOnGlobalLayoutListener(this)
     select(enabled)
@@ -44,10 +59,15 @@ internal class BilibiliAddressInset(
 
   override fun onGlobalLayout() {
     if (closed) return
-    if (!selected || contentId == 0 || backgroundId == 0 || !decor.isAttachedToWindow) return hide()
+    val flags = activity.window.attributes?.flags ?: 0
+    if (!selected || contentId == 0 || backgroundId == 0 || !decor.isAttachedToWindow ||
+      activity.isFinishing || activity.isDestroyed || activity.isInMultiWindowMode ||
+      activity.isInPictureInPictureMode || flags and WindowManager.LayoutParams.FLAG_SECURE != 0) return hide()
     val insets = decor.rootWindowInsets ?: return hide()
     val content = decor.findViewById<View>(contentId)?.takeIf { it.isShown } ?: return hide()
-    val bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+    val nav = insets.getInsets(WindowInsets.Type.navigationBars())
+    if (nav.left != 0 || nav.right != 0) return hide()
+    val bottom = nav.bottom
     content.getLocationInWindow(location)
     if (!addressGestureGap(decor.width, decor.height, location[0], location[1], content.width,
         content.height, bottom, insets.getInsets(WindowInsets.Type.tappableElement()).bottom,
@@ -71,6 +91,7 @@ internal class BilibiliAddressInset(
   fun close() {
     if (closed) return
     closed = true
+    try { activity.unregisterActivityLifecycleCallbacks(lifecycleCallbacks) } catch (_: Exception) {}
     decor.removeOnAttachStateChangeListener(this)
     decor.viewTreeObserver.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(this)
     hide()

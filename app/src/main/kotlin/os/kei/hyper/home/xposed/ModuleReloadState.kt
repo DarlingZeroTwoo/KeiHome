@@ -82,7 +82,7 @@ internal class ModuleReloadState(
       lastMaintenance = Maintenance.RUNNING
       if (!passive) for (reference in references) cleanRetiredLoader(reference)
       lastMaintenance = Maintenance.CHECKED
-      if (dex != null && (trackDex || dex.pending > 0)) {
+      if (dex != null && dex.pending > 0) {
         maintainDex(dex, awaitSettle)
         return@startWithSettle
       }
@@ -120,9 +120,14 @@ internal class ModuleReloadState(
     }
     // A quiet host may not run another GC after the phantom witness. Only the high-water
     // case justifies a final bounded hint. Normal updates never wait here.
-    if (queue.pending >= HIGH_WATER && collectRetired != null && queue.allowHint(nanoTime())) {
-      requestCollection()
-      queue.drain()
+    if ((queue.pending >= HIGH_WATER || ledger.pendingCount >= HIGH_WATER) && collectRetired != null) {
+      if (!passive && ledger.pendingCount >= HIGH_WATER) {
+        for (reference in ledger.pendingReferences()) cleanRetiredLoader(reference)
+      }
+      if ((queue.pending >= HIGH_WATER || ledger.pendingCount >= HIGH_WATER) && queue.allowHint(nanoTime())) {
+        requestCollection()
+        queue.drain()
+      }
     }
     report("maintenance complete ${ledger.describe()} ${queue.describe()}")
   }

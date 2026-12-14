@@ -147,15 +147,7 @@ internal class IconPackImportMonitor(
         }
         if (!status.startsWith("restarted")) rebuild.retry()
         else if (restore != null) {
-          handler.postDelayed({
-            if (!closed && !interactive()) try {
-              if (restore.restoreIfUncovered {
-                  NativeMonetPlatformMembers.currentUser.invoke(null) == user && !closed && !interactive()
-                }) onAppearanceStatus("Restored rebuilt Home while asleep")
-            } catch (failure: Exception) {
-              onAppearanceStatus("Home restore skipped: ${failure.javaClass.simpleName}")
-            }
-          }, restoreToken, 600L)
+          scheduleHomeRestore(restore, user, RESTORE_DELAYS_MS, 0)
         }
         onAppearanceStatus("Launcher rebuild after the icon archive change: $status")
       } catch (failure: Exception) {
@@ -163,6 +155,30 @@ internal class IconPackImportMonitor(
         if (failure is InterruptedException) Thread.currentThread().interrupt()
         else if (!closed) onAppearanceStatus("Launcher rebuild deferred: $failure".take(512))
       }
+    }
+
+    private fun scheduleHomeRestore(
+      restore: LauncherTaskReturn,
+      user: Int,
+      delays: LongArray,
+      attempt: Int,
+    ) {
+      if (attempt >= delays.size) return
+      handler.postDelayed({
+        if (closed || interactive()) return@postDelayed
+        try {
+          val outcome = restore.restoreIfUncovered {
+            NativeMonetPlatformMembers.currentUser.invoke(null) == user && !closed && !interactive()
+          }
+          when (outcome) {
+            HomeRestoreOutcome.RESTORED -> onAppearanceStatus("Restored rebuilt Home while asleep")
+            HomeRestoreOutcome.WAIT -> scheduleHomeRestore(restore, user, delays, attempt + 1)
+            HomeRestoreOutcome.ABORT -> Unit
+          }
+        } catch (failure: Exception) {
+          onAppearanceStatus("Home restore skipped: ${failure.javaClass.simpleName}")
+        }
+      }, restoreToken, delays[attempt])
     }
 
     /**
@@ -823,6 +839,7 @@ private const val APPEARANCE_SYNC_DELAY_MS = 300L
 private const val APPLIED_ARCHIVE_SYNC_DELAY_MS = 50L
 private const val APPEARANCE_RETRY_DELAY_MS = 1_500L
 private const val APPEARANCE_MAX_RETRIES = 3
+private val RESTORE_DELAYS_MS = longArrayOf(600L, 600L, 800L)
 
 /** Retries transient Themes bridge unavailability while Themes restarts or reloads alongside system_server. */
 internal fun shouldRetryAppearanceSyncFailure(failure: Throwable, retries: Int, maxRetries: Int): Boolean =

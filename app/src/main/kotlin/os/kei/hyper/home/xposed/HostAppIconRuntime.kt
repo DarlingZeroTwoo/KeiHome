@@ -95,6 +95,7 @@ internal class HostAppIconRuntime(
   private val lifecycle = ThemeCompatibilityLifecycle()
   private val hooks = HostHookRegistry(xposed, "keihome.host.appicons")
   private val requesting = ThreadLocal<ImageView>()
+  private val publicIconDepth = ThreadLocal<Int>()
   private val started = AtomicBoolean()
   private val views = WeakHashMap<ImageView, SidebarIconPresentation>()
   private val currentUser = Process.myUid() / 100000
@@ -349,6 +350,12 @@ internal class HostAppIconRuntime(
       val arguments = checkNotNull(HostPublicIconArguments.resolve(method))
       replace(method, "public.$index") { chain ->
         if (!lifecycle.enter()) return@replace chain.proceed()
+        val depth = publicIconDepth.get() ?: 0
+        if (depth > 0) {
+          lifecycle.leave()
+          return@replace chain.proceed()
+        }
+        publicIconDepth.set(depth + 1)
         try {
           arguments.withIdentity({ chain.getArg(it) }) { item, info ->
             val original = chain.proceed()
@@ -370,7 +377,10 @@ internal class HostAppIconRuntime(
             }
             replacement
           }
-        } finally { lifecycle.leave() }
+        } finally {
+          if (depth == 0) publicIconDepth.remove() else publicIconDepth.set(depth)
+          lifecycle.leave()
+        }
       }
     }
   }

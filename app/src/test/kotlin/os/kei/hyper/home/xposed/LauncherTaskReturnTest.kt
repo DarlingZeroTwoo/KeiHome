@@ -34,4 +34,14 @@ class LauncherTaskReturnTest {
     assertNull(replacementHome(listOf(home), uncovered, 0))
     assertNull(replacementHome(emptyList(), uncovered, 0))
   }
+
+  @Test fun restoresAcrossMultiUserHomeDualAppUnderlyingAndDelayedSpawn() {
+    val secondaryHome = LauncherTask(90, 10, true)
+    assertEquals(40, replacementHome(desktop, uncovered + secondaryHome, 0))
+    val dualApp = LauncherTask(21, 999, false)
+    assertEquals(40, replacementHome(listOf(home, dualApp, other), listOf(dualApp, other, replacement), 0))
+    assertEquals(HomeRestoreOutcome.WAIT to null, replacementHomeState(desktop, listOf(app), 0))
+    assertEquals(HomeRestoreOutcome.WAIT to null, replacementHomeState(desktop, listOf(app, home), 0))
+    assertEquals(HomeRestoreOutcome.ABORT to null, replacementHomeState(desktop, listOf(other, app, replacement), 0))
+  }
 }

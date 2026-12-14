@@ -278,7 +278,10 @@ class KeiHomeModule : XposedModule() {
     val remaining = oldHooks.toMutableList()
     try {
       val preferences = getRemotePreferences(NavigationBackdropPreferences.GROUP)
-      if (!NavigationBackdropPreferences.read(preferences).includesBilibiliArtwork(Process.myUid())) return
+      val selection = NavigationBackdropPreferences.read(preferences)
+      val uid = Process.myUid()
+      val artworkEnabled = selection.includesBilibiliArtwork(uid)
+      if (!selection.includes(BilibiliHomeFooterRuntime.PACKAGE, uid)) return
       bilibiliRetired = false
       val inherited = BilibiliHomeFooterRuntime.inheritedProfile(loader, remaining)
       if (inherited != null) {
@@ -309,6 +312,7 @@ class KeiHomeModule : XposedModule() {
           it.install(null, remaining)
         }
         synchronized(bilibiliLock) { if (!bilibiliRetired) bilibiliFooter = runtime }
+        if (!artworkEnabled) return
       }
       val main = Handler(Looper.getMainLooper())
       synchronized(bilibiliLock) {

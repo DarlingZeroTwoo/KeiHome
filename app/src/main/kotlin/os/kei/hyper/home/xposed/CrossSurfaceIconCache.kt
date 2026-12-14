@@ -167,6 +167,7 @@ internal class CrossSurfaceIconCache(
   }
 
   private fun runBeforeAppearanceReload() {
+    if (!active) return
     beforeAppearanceReload?.let { step ->
       try {
         step()
