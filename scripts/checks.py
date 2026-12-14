@@ -95,6 +95,8 @@ GROUPS = {
         "scripts/tests/test_device_inspect.py",
         "scripts/tests/test_gesture_nav_backdrop.py",
         "scripts/tests/test_launcher_cold_boot.py",
+        "scripts/tests/test_launcher_dock_fixture.py",
+        "scripts/tests/test_launcher_remote_fixture.py",
         "scripts/tests/test_lsposed_reload_parser.py",
         "scripts/tests/test_pack_builtin_icons.py",
         "scripts/tests/test_repair_native_calendar_weekdays.py",

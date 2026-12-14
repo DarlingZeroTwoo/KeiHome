@@ -125,8 +125,9 @@ ValueNotifier。文件夹标题有单独的 `_folderTitleTextStyle` 和网格字
 ### Dock 和 RemoteCompose 生命周期补测
 
 在同一份 1029 libapp.so 上运行以下命令。分支检查需要 Unicorn 和保留嵌入
-符号的原始 ARM64 镜像，变异只作用于内存副本。加入 Dock 样本后确认 43 个入口及其
-调用关系，拒绝 21 组变异，执行 110 个分支场景，其中 16 个来自四份外部图片。
+符号的原始 ARM64 镜像，变异只作用于内存副本。确认 57 个入口及其调用关系，
+拒绝 36 组变异。默认执行 182 个分支场景。加入下文的四张 Dock 图片和五份
+RemoteCompose 文档后共 208 个场景。
 
 ```sh
 python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inputs/launchers/1029/libapp.so
@@ -152,9 +153,8 @@ test_glass_scope，分别通过 4457、1692、630、593 项。1029 结构解析�
 缓存和布局未能证实有 RemoteCompose 实例。MAML 不计为该引擎的样本。
 保留系统调度与现有 Dock 绘制行为。下一轮先确认主题确实加载了对应背景、
 动态组件确实进入 Player 或 Document 路径，再按上表做对照。
-原始回执在 `.artifacts/continue1214/` 下的 branches.json、dock.log
-及各项 dock-*.json。
-
+起初的回执在 `.artifacts/continue1214/` 下的 branches.json、dock.log
+及各项 dock-*.json。带外部样本的完整记录在 `multi/all-samples.json`。
 
 #### 直接检查主题 Dock 资源
 
@@ -187,3 +187,54 @@ python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inp
 
 [主题图和 Glass 的子项顺序](dock-glass-refresh.md#themed-hotseat)已单独验证。
 本次没有在用户设备加载第三方主题，叠加后的图层效果、深浅异图切换、锁屏往返与 Pad 仍待实测。
+
+#### 用真实文档核对 RemoteCompose 调度
+
+使用 AndroidX 提交 `2b3f59189e1b98d8911ecaebb2e55dac598f5489` 的
+[五份 player-view 示例](https://github.com/androidx/androidx/tree/2b3f59189e1b98d8911ecaebb2e55dac598f5489/compose/remote/integration-tests/player-view-demos/src/main/res/raw)
+及[两个测试类](https://github.com/androidx/androidx/tree/2b3f59189e1b98d8911ecaebb2e55dac598f5489/compose/remote/remote-core/src/test/java/androidx/compose/remote/core/testing)。
+样本的文件名及 SHA-256 见 `scripts/tests/launcher_remote_fixture.py`。仅在本地使用这些文件。
+
+把五个 `.rc` 文件和 `HeadlessRemoteContext.java`、`SoftwareRasterPaintContext.java`
+放到 `$RC`。`$CP` 包含 `androidx.compose.remote:remote-core:1.0.0-alpha24`
+（本次 JAR SHA-256 `91d57dec6bbc99475f324b6509ad51f8074cf68ac89875265614a6941454943d`）、
+`jspecify` 1.0.0、`annotation-jvm` 1.9.1 和 Kotlin 标准库 2.2.21。用 JDK 17 以上执行。
+脚本的基础读入回归在 `python3 scripts/checks.py scripts-stdlib --run` 中，无需 AndroidX 或 Unicorn。
+
+```sh
+mkdir -p "$RC/build"
+javac -proc:none -cp "$CP" -d "$RC/build" "$RC/HeadlessRemoteContext.java" \
+  "$RC/SoftwareRasterPaintContext.java" scripts/tests/RemoteComposeSamples.java
+java -Djava.awt.headless=true -Xmx224m -cp "$RC/build:$CP" RemoteComposeSamples "$RC" > "$RC/results.json"
+python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inputs/launchers/1029/libapp.so \
+  --remote-samples "$RC/results.json" --dock-mtz "$SAMPLES/hyper-glass.mtz" \
+  --dock-png "$SAMPLES/miuiandroid-0-drawable-hdpi.9.png" \
+  --dock-png "$SAMPLES/miuiandroid-0-drawable-xhdpi.9.png"
+```
+
+AndroidX 解析每份文档并记录注册的监听器。模拟时间使用毫秒，在 55 秒绘制两份实例，
+分别于 59.5 和 60.001 秒更新输入，仅绘制对照实例，63.333 秒再绘制两份实例。
+计步通过 `DataListFloat.update` 写入 8000、9500 两个值。检查点为绘制指令参数、
+表达式结果或位图调用次数。秒钟的旋转角度从 330° 到 378°，扫秒从 330° 到约 19.998°，
+计步弧从 130.5° 到 171°。恢复值都与对照一致。彩屑两边都发起 100 次位图绘制，未比较位置。
+
+Home 1029 的 `ViewWidgetConverter._applySetDrawInstruction` 从系统操作中读取绘制指令，
+再调用 `RemoteComposeParser.parse`、可显示性检查及最终显示决策。ARM64 测试分段执行原始
+`WireReader` 读头、版本和前缀分支，五份样本均无需修正前缀，兼容级别为 6 或 7。
+五份文档各取五个时间点，将 AndroidX 记录的监听器输入 `getOpsToUpdate` 的判定分支。
+没有更早的待办操作时，25 项结果一致。这里没有在 Home 内执行整份文档的解析和绘制。
+
+| 文档 | 当前毫秒数为 0、33、999、59999、60001 时的请求值（毫秒） |
+| --- | --- |
+| `clock.rc` | 1002、969、3、3、1001 |
+| `experimental_sweep_clock1.rc` | 均为 1 |
+| `step_progress_arc.rc`、`battery_radial_gauge.rc`、`impulse_demo_confetti_demo.rc` | 均为 -1 |
+
+`_onTick` 会在粒子、边缘效果、跑马灯或涟漪活跃时把请求提升到 1，再应用帧率限制。
+最终为 -1 时停止 ticker 并取消、清空计时器。1 表示继续。更长的间隔停止 ticker，
+替换原计时器，按毫秒转微秒等待。直接用监听器的 -1 判断动画结束会漏掉活跃效果。
+
+沿 `_RemoteComposeViewState._ensureTicking` 的直接调用找到对应的 `TickerProviderStateMixin`
+实例化代码，验证 `TickerMode.getNotifier` 和 `Ticker.muted=`。禁用时取消已登记的帧回调并
+清空标识，启用时仅给仍活跃且没有待处理帧的实例调度。这个机制和延迟计时器、共享数据更新
+各有自己的生命周期。还要确认宿主是否在翻页时更新当前实例的 `TickerMode`。

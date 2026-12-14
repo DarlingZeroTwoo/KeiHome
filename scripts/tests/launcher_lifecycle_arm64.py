@@ -2,15 +2,17 @@
 """Execute short 1029 AOT paths against synthetic Dart fields, stopping before managed calls."""
 import struct
 
-from unicorn import Uc, UC_ARCH_ARM64, UC_MODE_ARM
-from unicorn import arm64_const as arm
 
 STACK, THREAD, TABLE, POOL, NULL, STATE = (0x40008000, 0x41000000, 0x42000000,
                                           0x43000000, 0x44000001, 0x44001001)
 END = 0x45000000
 
 
-def exercise(image, report, dock_patches=()):
+def exercise(image, report, dock_patches=(), remote_samples=None):
+    from unicorn import Uc, UC_ARCH_ARM64, UC_MODE_ARM
+    from unicorn import arm64_const as arm
+    from launcher_remote_fixture import check_remote
+
     def entry(name):
         [(address, _)] = image.syms[name]
         return address
@@ -126,6 +128,7 @@ def exercise(image, report, dock_patches=()):
         pc, result = run(clamp + 0xc4, {END}, {STACK+8: END}, {1: 17, 19: requested})
         assert pc == END and result == max(17, requested)
         cases.append(f"frame floor=17 request={requested}")
+    check_remote(run, entry, report, cases, remote_samples)
     # The player has its own post-frame queue, separate from the document ticker.
     player, _ = report["roles"]["_RemoteComposePlayerViewState._scheduleNextFrame"]
     for pending in (False, True):

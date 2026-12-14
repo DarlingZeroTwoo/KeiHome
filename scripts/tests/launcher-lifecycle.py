@@ -35,6 +35,17 @@ ROLES = {
     "_RemoteComposePlayerViewState._scheduleNextFrame": ["List._growToNextCapacity"],
     "HotseatThemeBackground._disposeAfterFrame": ["SchedulerBinding.endOfFrame", "Future.then"],
     "RemoteComposeFrameDriver.clampNextFrame": ["RemoteComposeFrameDriver._defaultFps"],
+    "ViewWidgetConverter._applySetDrawInstruction": [
+        "SetDrawInstructionActionDataImpl.getDrawInstruction", "DrawInstructionsImpl.getInstructions",
+        "RemoteComposeParser.parse", "isRemoteComposeDocRenderable", "resolveRemoteComposeRenderDecision"],
+    "RemoteComposeParser.parse": ["RemoteComposeParser._maybeDecompress", "RemoteComposeParser._tryParse"],
+    "RemoteComposeParser._tryParse": ["_Reader.parseDocument"],
+    "_Reader.parseDocument": ["WireReader.readByte", "RemoteComposeHeader.read", "_Reader._handleOp"],
+    "RemoteComposeHeader.read": ["WireReader.readInt", "WireReader.readLong"],
+    "isRemoteComposeDocRenderable": ["RemoteComposeDocument.canBeDisplayed", "RemoteComposeDocument.isEmpty"],
+    "resolveRemoteComposeRenderDecision": ["RemoteComposeParser.isPrefixRomBlobShift"],
+    "RemoteComposeParser.isPrefixRomBlobShift": ["RemoteComposeParser._be32"],
+    "RemoteComposeState.getOpsToUpdate": ["RemoteComposeState.hasListener", "javaToInt"],
     "IconTitleColorController._reload": ["ThemeResourcesSystem.getColor", "ValueNotifier.value="],
     "FolderIconWidget._folderTitleTextStyle": ["GridConfig.getTitleTextSize"],
     "_RemoteComposeViewState._maybeStartTicker": [
@@ -70,11 +81,19 @@ ROLES = {
     "MamlWidgetGetxController.onClose": ["_Timer.cancel", "Ticker.stop", "Ticker.dispose",
                                        "MamlRefreshScheduler.cancel"],
     "_RemoteComposeViewState._ensureTicking": ["_Timer.cancel", "TickerProviderStateMixin.createTicker", "Ticker.start"],
+    "TickerProviderStateMixin.createTicker": ["TickerProviderStateMixin._updateTickerModeNotifier", "Ticker.muted="],
+    "TickerProviderStateMixin._updateTickerModeNotifier": ["TickerMode.getNotifier"],
+    "TickerMode.getNotifier": ["Element.getInheritedWidgetOfExactType"],
+    "Ticker.muted=": ["Ticker.unscheduleTick", "Ticker.shouldScheduleTick", "Ticker.scheduleTick"],
+    "Ticker.unscheduleTick": ["SchedulerBinding.cancelFrameCallbackWithId"],
     "_RemoteComposeViewState._onTick": ["RemoteComposeSystemVariables.setAnimationClock",
                                        "_RemoteComposeViewState._refreshSystemTime",
                                        "RemoteComposeTouchExpression.apply",
                                        "_RemoteComposeViewState._advanceParticles",
-                                       "RemoteComposeFrameDriver.clampNextFrame", "Ticker.stop"],
+                                       "RemoteComposeState.getOpsToUpdate", "_RemoteComposeViewState._advanceEdgeEffects",
+                                       "RemoteComposeState.takeParticlesNeedRepaint", "_RemoteComposeViewState._anyRippleActive",
+                                       "_RemoteComposeViewState._anyMarqueeActive",
+                                       "RemoteComposeFrameDriver.clampNextFrame", "Ticker.stop", "_Timer.cancel"],
     "_RemoteComposeViewState.dispose": ["_WidgetTicker.dispose", "RemoteComposeBitmapCache.dispose",
                                        "RemoteComposeState.disposePersistentOffscreen"],
 }
@@ -82,17 +101,26 @@ for method in ("hideTentative", "confirmHidden", "cancelTentative", "releaseOnBa
     ROLES["RecentsStatusBarController." + method] = ["RecentsStatusBarController._cancelReleaseFallback"]
 
 
+def call_target(image, pc):
+    word, = struct.unpack_from("<I", image.mapped, pc)
+    if word >> 26 == 37:
+        return pc + (((word & 0x3ffffff) ^ 0x2000000) - 0x2000000) * 4
+
+
 def inspect(image):
     result = {}
+    # The VM emits many mixin specializations. Only follow the one called by this view.
+    callers = {"TickerProviderStateMixin.createTicker": "_RemoteComposeViewState._ensureTicking",
+               "TickerProviderStateMixin._updateTickerModeNotifier": "TickerProviderStateMixin.createTicker"}
     for owner, required in ROLES.items():
         matches = []
+        if owner in callers:
+            site, = result[callers[owner]][1][owner]
+            bound = call_target(image, site)
         for start, size in image.syms.get(owner, ()):
-            calls = []
-            for pc in range(start, start + size - 3, 4):
-                word, = struct.unpack_from("<I", image.mapped, pc)
-                if word >> 26 == 37:
-                    target = pc + (((word & 0x3ffffff) ^ 0x2000000) - 0x2000000) * 4
-                    calls.append((pc, target))
+            if owner in callers and start != bound:
+                continue
+            calls = [(pc, call_target(image, pc)) for pc in range(start, start + size - 3, 4)]
             edges = {}
             for callee in required:
                 targets = {address for address, _ in image.syms.get(callee, ())}
@@ -106,7 +134,8 @@ def inspect(image):
     for owner in ("FolderClingGetxController.titleExitEditingMode", "FolderHelper._updateFolderTitleAsync",
                   "_RemoteComposePlayerViewState.didUpdateWidget", "HotseatThemeBackground.update",
                   "ViewWidgetConverter.releaseRemoteComposeForTeardown", "_RemoteComposeViewState.didUpdateWidget",
-                  "HotseatThemeBackground._disposeAfterFrame"):
+                  "ViewWidgetConverter._applySetDrawInstruction", "RemoteComposeParser.parse",
+                  "_Reader.parseDocument", "HotseatThemeBackground._disposeAfterFrame"):
         first_calls = [min(sites) for sites in result[owner][1].values()]
         if first_calls != sorted(first_calls):
             raise ValueError(f"{owner}: call order changed")
@@ -140,13 +169,30 @@ if __name__ == "__main__":
                         help="also check a compiled hotseat_background.9.png (repeat for each density or mode)")
     parser.add_argument("--dock-mtz", type=Path, action="append", default=[],
                         help="check compiled day/night hotseat images in the com.miui.home archive")
+    parser.add_argument("--remote-samples", type=Path,
+                        help="JSON from RemoteComposeSamples.java, alongside the AndroidX .rc files")
     args = parser.parse_args()
-    if (args.dock_png or args.dock_mtz) and not args.branches:
-        parser.error("Dock fixtures require --branches")
+    if (args.dock_png or args.dock_mtz or args.remote_samples) and not args.branches:
+        parser.error("External fixtures require --branches")
     image = Image(args.library)
     report = inspect(image)
     if args.negative:
         for owner, offset in (("RemoteComposeFrameDriver.clampNextFrame", None),
+                              ("RemoteComposeState.getOpsToUpdate", None),
+                              ("_RemoteComposeViewState._onTick", None),
+                              ("TickerProviderStateMixin.createTicker", None),
+                              ("TickerProviderStateMixin._updateTickerModeNotifier", None),
+                              ("TickerMode.getNotifier", None),
+                              ("Ticker.muted=", None),
+                              ("Ticker.unscheduleTick", None),
+                              ("ViewWidgetConverter._applySetDrawInstruction", None),
+                              ("RemoteComposeParser.parse", None),
+                              ("RemoteComposeParser._tryParse", None),
+                              ("_Reader.parseDocument", None),
+                              ("RemoteComposeHeader.read", None),
+                              ("isRemoteComposeDocRenderable", None),
+                              ("resolveRemoteComposeRenderDecision", None),
+                              ("RemoteComposeParser.isPrefixRomBlobShift", None),
                               ("IconPackageRefresher.refreshPackageIcons", None),
                               ("_loadBytes", None),
                               ("HotseatThemeBackgroundData.parse", None),
@@ -185,5 +231,5 @@ if __name__ == "__main__":
     if args.branches:
         from launcher_lifecycle_arm64 import exercise
         from launcher_dock_fixture import read_patches
-        report["branches"] = exercise(image, report, read_patches(args.dock_png, args.dock_mtz))
+        report["branches"] = exercise(image, report, read_patches(args.dock_png, args.dock_mtz), args.remote_samples)
     print(json.dumps(report, indent=2))

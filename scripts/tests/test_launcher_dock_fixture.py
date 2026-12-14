@@ -8,7 +8,10 @@ import unittest
 import zipfile
 import zlib
 
-from launcher_dock_fixture import parse_patch, read_theme
+if __package__:
+    from .launcher_dock_fixture import parse_patch, read_theme
+else:
+    from launcher_dock_fixture import parse_patch, read_theme
 
 DAY = "res/drawable-xxhdpi/hotseat_background.9.png"
 NIGHT = "nightmode/" + DAY
