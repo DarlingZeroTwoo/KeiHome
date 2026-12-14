@@ -139,7 +139,7 @@ internal class TelegramChannelIcons(entries: List<IconPackEntry>, private val en
     NativeArchivePaths.rekeyPath(path, source, target)
 
   companion object {
-    const val NATIVE_REVISION = "telegram-native-closure-1"
+    const val NATIVE_REVISION = "telegram-native-closure-2"
     private val FAMILIES = listOf(
       "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.messenger.beta",
     )
