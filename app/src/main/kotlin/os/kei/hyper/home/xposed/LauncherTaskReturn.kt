@@ -1,7 +1,9 @@
 package os.kei.hyper.home.xposed
 
+import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.view.Display
 
 /** Rebuilding Home can remove its root task and uncover the app behind it while asleep. */
@@ -18,12 +20,15 @@ internal fun replacementHome(before: List<LauncherTask>, after: List<LauncherTas
 
 @Suppress("DEPRECATION")
 internal class LauncherTaskReturn private constructor(
+  private val context: Context,
   private val manager: ActivityManager,
   private val user: Int,
   private val before: List<LauncherTask>,
 ) {
   fun restoreIfUncovered(stillAsleep: () -> Boolean): Boolean {
     val id = replacementHome(before, snapshot(manager), user) ?: return false
+    // Only the system_server monitor may restore tasks. The app requests no task permission.
+    if (context.checkSelfPermission(Manifest.permission.REORDER_TASKS) != PackageManager.PERMISSION_GRANTED) return false
     if (!stillAsleep()) return false
     manager.moveTaskToFront(id, ActivityManager.MOVE_TASK_NO_USER_ACTION)
     return true
@@ -34,7 +39,7 @@ internal class LauncherTaskReturn private constructor(
       val manager = context.getSystemService(ActivityManager::class.java) ?: return null
       val before = snapshot(manager)
       if (before.firstOrNull()?.home != true || before.size < 2) return null
-      return LauncherTaskReturn(manager, user, before)
+      return LauncherTaskReturn(context, manager, user, before)
     }
 
     // Read only on a pending screen-off rebuild. Unsupported framework fields skip restoration.
