@@ -224,6 +224,9 @@ class AdaptivePublicationTest {
     }
     seed(full(a, b) + (IconGenerationManifest.PATH to full(newA, b).getValue(IconGenerationManifest.PATH)))
     assertFalse(plan(newA, b).patch(temp.newFile()) {})
+    val mapping = MappingProvenance.PATH
+    seed(full(a, b) + (mapping to (full(a, b).getValue(mapping) + "custom-digest\tbad\n".toByteArray())))
+    assertFalse(plan(newA, b).patch(temp.newFile()) {})
     seed(full(a, b))
     assertThrows(kotlinx.coroutines.CancellationException::class.java) {
       plan(newA, b).patch(temp.newFile()) { throw kotlinx.coroutines.CancellationException("cancel during digest") }

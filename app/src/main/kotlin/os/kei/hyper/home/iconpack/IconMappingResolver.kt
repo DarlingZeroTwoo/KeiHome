@@ -256,6 +256,7 @@ internal object MappingProvenance {
     val customApplied: Set<String> = emptySet(),
     val customDigests: Map<String, String> = emptyMap(),
     val shapedNames: Set<String> = emptySet(),
+    val invalidCustomDigests: Boolean = false,
   ) {
     val isEmpty: Boolean
       get() = shieldedOriginal.isEmpty() && shieldedAuthored.isEmpty() &&
@@ -325,9 +326,11 @@ internal object MappingProvenance {
     val dynamicPorted = linkedSetOf<String>()
     val customApplied = linkedSetOf<String>()
     val digests = mutableMapOf<String, String>()
+    var digestRows = 0
     val shaped = linkedSetOf<String>()
     for (line in lines.drop(1)) {
       val parts = line.split('\t')
+      if (parts.first() == "custom-digest") digestRows++
       when {
         parts.size == 2 && parts[0] == "shield-original" && NativeArchivePaths.isValidOwner(parts[1]) ->
           shieldedOriginal += parts[1]
@@ -347,8 +350,8 @@ internal object MappingProvenance {
           customApplied += parts[1]
       }
     }
+    val valid = digests.filter { (pkg, digest) -> pkg in customApplied && digestPattern.matches(digest) }
     return Snapshot(shieldedOriginal, shieldedAuthored, mappedRules, extraApplied, dynamicPorted, customApplied,
-      digests.filter { (pkg, digest) -> pkg in customApplied && digestPattern.matches(digest) },
-      shaped.intersect(customApplied))
+      valid, shaped.intersect(customApplied), invalidCustomDigests = valid.size != digestRows)
   }
 }

@@ -57,7 +57,7 @@ internal class AdaptivePublication(
         val provenance = requireNotNull(MappingProvenance.decode(archive.read(MappingProvenance.PATH, MappingProvenance.MAX_BYTES)))
         if (generation.schemaVersion != IconGenerationManifest.CURRENT_SCHEMA || generation.colorOsPackages.isNotEmpty() ||
           generation.preservedIconPackages != preserved?.packages.orEmpty() ||
-          provenance.shapedNames != names || provenance.customApplied != names || provenance.customDigests.keys != digests.keys ||
+          provenance.invalidCustomDigests || provenance.shapedNames != names || provenance.customApplied != names || provenance.customDigests.keys != digests.keys ||
           generation.customIconIdentity != CustomIconSnapshot.identityFor(provenance.customDigests) ||
           provenance.dynamicPorted.isNotEmpty()) return false
         val delta = edits.filter { provenance.customDigests[it.pkg] != it.selection.digest }

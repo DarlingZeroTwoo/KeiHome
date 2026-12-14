@@ -19,7 +19,10 @@ class IconMappingResolverTest {
     val decoded = requireNotNull(MappingProvenance.decode(bytes))
     assertEquals(mapOf(pkg to digest), decoded.customDigests)
     val duplicate = bytes + "custom-digest\t$pkg\t$digest\n".toByteArray()
-    assertTrue(requireNotNull(MappingProvenance.decode(duplicate)).customDigests.isEmpty())
+    val rejected = requireNotNull(MappingProvenance.decode(duplicate))
+    assertTrue(rejected.customDigests.isEmpty())
+    assertTrue(rejected.invalidCustomDigests)
+    assertTrue(requireNotNull(MappingProvenance.decode(bytes + "custom-digest\tbad\n".toByteArray())).invalidCustomDigests)
     val legacy = MappingProvenance.encode(snapshot.copy(customDigests = emptyMap()))
     assertEquals(setOf(pkg), requireNotNull(MappingProvenance.decode(legacy)).customApplied)
   }
