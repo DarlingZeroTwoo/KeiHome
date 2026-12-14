@@ -395,6 +395,15 @@ quiet PNG offsets matched between light and dark. Home's QuietLayerImageProvider
 uses ThemeIconLoader and ThemePackage, separate from MAML's archive reader.
 The exact internal reason for an empty read during the transition is unproven.
 
+For a foreign launcher alias, `ForeignTelegramAliases` receives a complete
+icon from the renderer. Keep the exact static fallback and the package-level
+`fancy_icons` selector in final icon coordinates. Creating a one-layer
+`layer_animating_icons` copy sends the same bitmap through adaptive overscan
+again. On Home 1029 this cropped MT Canary, Nnngram and Telegram Beta.
+Keep authored layer programs intact. `telegram-native-closure-2` invalidates
+older native builds on regeneration. Check the three icons alongside their
+regular counterparts after applying the pack, switching appearance and unlocking.
+
 For native publication, PublishedQuietLayers uses a local zero-rate Image
 as the explicit quiet base. It only replaces absent or simple inactive
 plate programs. Preserve quiet PNGs, animated foregrounds, time programs
