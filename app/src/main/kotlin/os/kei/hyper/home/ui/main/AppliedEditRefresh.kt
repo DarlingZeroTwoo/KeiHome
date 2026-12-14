@@ -12,19 +12,20 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import os.kei.hyper.home.iconpack.AdaptiveEdit
 import os.kei.hyper.home.iconpack.CustomIconSelection
-import os.kei.hyper.home.iconpack.CustomIconSnapshot
 import os.kei.hyper.home.iconpack.CustomIconStore
 import os.kei.hyper.home.status.IconPackImportProtocol
 import os.kei.hyper.home.status.NativeIconImportReport
 import os.kei.hyper.home.status.RuntimeStatusUiState
 import os.kei.hyper.home.status.SingleIconRefresh
 
-internal fun IconBrowserSource?.confirmsEdit(item: CustomIconSelection): Boolean {
+internal fun IconBrowserSource?.confirmsEdit(item: CustomIconSelection, component: String?): Boolean {
   val pkg = item.packageName
-  return this != null && AdaptiveEdit.from(item) != null && generation?.customIconIdentity != null &&
+  val name = this?.launcherEntry(pkg, component)?.nativeName ?: return false
+  return AdaptiveEdit.from(item) != null && verifiedCustomIdentity != null &&
     mappingProvenancePresent && customDigests[pkg] == item.digest && pkg in shapedNames &&
     pkg in customAppliedNames && pkg in entries && (nativeNames == null || pkg in nativeNames) &&
-    pkg !in generation.preservedIconPackages
+    name in shapedNames && name in customAppliedNames && (nativeNames == null || name in nativeNames) &&
+    pkg !in generation?.preservedIconPackages.orEmpty()
 }
 
 /** Short lived and owned by the explicit publish action, never by the preview composable. */
@@ -32,16 +33,16 @@ internal data class AppliedEditRefresh(
   val selection: CustomIconSelection,
   val serial: Long,
   val previousRevision: String?,
+  val component: String? = null,
 ) {
   fun matches(
     token: String, receipt: NativeIconImportReport?, user: Int, activeId: String?,
     previewKey: String?, source: IconBrowserSource?,
   ): Boolean {
     return serial >= 0 && token.isNotBlank() &&
-      receipt?.imported == true && receipt.token == token && receipt.userId == user &&
+      receipt?.imported == true && receipt.convertedReady != false && receipt.token == token && receipt.userId == user &&
       receipt.localId == activeId && previewKey != previousRevision &&
-      source != null && source.revision == previewKey && source.confirmsEdit(selection) &&
-      source.generation?.customIconIdentity == CustomIconSnapshot.identityFor(source.customDigests)
+      source != null && source.revision == previewKey && source.confirmsEdit(selection, component)
   }
 
   suspend fun dispatchOnce(

@@ -59,12 +59,37 @@ class AppIconProvenanceTest {
     assertFalse(matches(source = current.copy(revision = "other")))
     assertFalse(matches(source = current.copy(customDigests = mapOf(pkg to "c".repeat(64)))))
     assertFalse(matches(source = current.copy(customAppliedNames = emptySet())))
+    assertFalse(matches(receipt = result.copy(convertedReady = false)))
+    assertFalse(matches(source = current.copy(invalidCustomDigests = true)))
+    assertFalse(withSecond.confirmsEdit(item, null))
+    val alias = "$pkg.Launcher"
+    val target = refresh.copy(component = ".Launcher")
+    val aliasSource = current.copy(entries = current.entries + (alias to IconPackEntry(alias, nativeName = alias)))
+    assertTrue(matches(target, current))
+    assertFalse(matches(target, aliasSource))
+    val app = capability(pkg).copy(componentName = ".Launcher")
+    fun origin(source: IconBrowserSource) = resolveAppIconProvenance(currentIconBrowserRow(app, source), source, item).origin
+    assertEquals(IconOriginKind.PACK_REDRAWN, origin(aliasSource))
+    val both = aliasSource.copy(customAppliedNames = setOf(pkg, alias), shapedNames = setOf(pkg, alias))
+    assertTrue(matches(target, both))
+    assertEquals(IconOriginKind.CUSTOM_ICON, origin(both))
+    val stock = both.copy(nativeNames = setOf(pkg))
+    assertFalse(matches(target, stock))
+    assertEquals(IconOriginKind.APK_ORIGINAL, origin(stock))
     assertFalse(matches(receipt = null))
     assertFalse(matches(receipt = result.copy(token = "unrelated")))
     assertFalse(matches(receipt = result.copy(status = "UNCERTAIN")))
     assertTrue(matches(receipt = result.copy(status = "ALREADY_IMPORTED")))
     assertFalse(matches(receipt = result.copy(userId = 10)))
     assertFalse(matches(receipt = result.copy(localId = "another")))
+  }
+
+  @Test fun refreshFeedbackBelongsToOneProfileAndRevision() {
+    val receipt = HomeViewModel.EditReceipt(10, "choice", "rev", 1)
+    assertEquals(1, receipt.resultFor(10, "choice", "rev"))
+    assertNull(receipt.resultFor(0, "choice", "rev"))
+    assertNull(receipt.resultFor(10, "previous", "rev"))
+    assertNull(receipt.resultFor(10, "choice", "other"))
   }
 
   @Test fun localChangesDoNotRelabelAnUnrelatedPublishedChoice() {
@@ -74,10 +99,14 @@ class AppIconProvenanceTest {
     val snapshot = CustomIconSnapshot(choices, emptyMap())
     val edited = listOf(a, b.copy(digest = "c".repeat(64)))
     val digests = choices.associate { it.packageName to it.digest }
-    assertEquals(mapOf(a.packageName to a), verifiedCustomSelections(snapshot.identity, digests, edited))
-    assertTrue(verifiedCustomSelections(snapshot.identity, emptyMap(), edited).isEmpty())
-    assertTrue(verifiedCustomSelections(null, digests, choices).isEmpty())
-    assertEquals(2, verifiedCustomSelections(snapshot.identity, emptyMap(), choices).size)
+    val legacy = browserSource(digests.keys.toList(), generation = IconGenerationManifest(customIconIdentity = snapshot.identity))
+    val source = legacy.copy(customDigests = digests)
+    assertEquals(mapOf(a.packageName to a), verifiedCustomSelections(source, edited))
+    assertTrue(verifiedCustomSelections(source.copy(customDigests = digests - b.packageName), choices).isEmpty())
+    assertTrue(verifiedCustomSelections(legacy.copy(invalidCustomDigests = true), choices).isEmpty())
+    assertTrue(verifiedCustomSelections(legacy, edited).isEmpty())
+    assertTrue(verifiedCustomSelections(null, choices).isEmpty())
+    assertEquals(2, verifiedCustomSelections(legacy, choices).size)
   }
 
   private fun capability(pkg: String, fallbackRecommended: Boolean = false) = InstalledIconCapability(

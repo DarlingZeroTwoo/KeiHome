@@ -42,7 +42,16 @@ internal data class IconBrowserSource(val revision: String, val pack: IconPackDe
   val mappingProvenancePresent: Boolean = false,
   val hasShapeMaskConfig: Boolean = true,
   val shapedNames: Set<String> = emptySet(),
-  val customDigests: Map<String, String> = emptyMap())
+  val customDigests: Map<String, String> = emptyMap(),
+  val invalidCustomDigests: Boolean = false,
+) {
+  val verifiedCustomIdentity = generation?.customIconIdentity?.takeIf {
+    !invalidCustomDigests && (customDigests.isEmpty() || it == CustomIconSnapshot.identityFor(customDigests))
+  }
+
+  fun launcherEntry(pkg: String, component: String?) =
+    nativeLauncherIconNames(IconPackComponent(pkg, component)).firstNotNullOfOrNull(entries::get)
+}
 internal data class IconBrowserRow(val app: InstalledIconCapability, val entry: IconPackEntry?,
   val installed: Boolean = true, val dynamic: Boolean = false,
   val systemFallback: os.kei.hyper.home.data.SystemIconFallback? = null,
@@ -256,6 +265,7 @@ internal suspend fun readBrowserSource(context: Context, report: SystemIconTheme
         customAppliedNames = mappingProvenance?.customApplied.orEmpty(),
         shapedNames = mappingProvenance?.shapedNames.orEmpty(),
         customDigests = mappingProvenance?.customDigests.orEmpty(),
+        invalidCustomDigests = mappingProvenance?.invalidCustomDigests == true,
         mappingProvenancePresent = mappingProvenance != null,
         hasShapeMaskConfig = hasShapeMaskConfig,
       )
@@ -305,9 +315,7 @@ internal fun browserRows(apps: List<InstalledIconCapability>, source: IconBrowse
 internal fun currentIconBrowserRow(
   app: InstalledIconCapability,
   source: IconBrowserSource?,
-  entry: IconPackEntry? = source?.let {
-    nativeLauncherIconNames(IconPackComponent(app.packageName, app.componentName)).firstNotNullOfOrNull(it.entries::get)
-  },
+  entry: IconPackEntry? = source?.launcherEntry(app.packageName, app.componentName),
   installed: Boolean = true,
 ): IconBrowserRow {
   val preserved = installed && app.packageName in source?.generation?.preservedIconPackages.orEmpty()

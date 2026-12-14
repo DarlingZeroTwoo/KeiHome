@@ -48,7 +48,7 @@ internal fun AdaptiveIconEditor(
   var expanded by rememberSaveable(row.key) { mutableStateOf(false) }
   var feedback by rememberSaveable(row.key) { mutableIntStateOf(0) }
   val current by model.browserSource.collectAsStateWithLifecycle()
-  val confirmed = selection != null && current.confirmsEdit(selection)
+  val confirmed = selection != null && current.confirmsEdit(selection, row.apkApp.componentName)
   val removed = selection == null && current?.shapedNames?.contains(row.app.packageName) == true
   if (feedback != 0 && (!confirmed || feedback == R.string.adaptive_edit_failed)) Text(stringResource(feedback), style = MiuixTheme.textStyles.footnote1,
     color = if (feedback == R.string.adaptive_edit_failed) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary)
@@ -65,7 +65,7 @@ internal fun AdaptiveIconEditor(
           enabled = enabled, onClick = {
             if (model.currentFallbackSource()?.id == active.id) {
               if (selection != null && saved != null) {
-                model.publishEditedIcon(AppliedEditRefresh(selection, row.apkApp.userId, current?.revision))
+                model.publishEditedIcon(AppliedEditRefresh(selection, row.apkApp.userId, current?.revision, row.apkApp.componentName))
               } else model.updateCurrentSystemFallback()
             }
           })

@@ -211,11 +211,12 @@ internal fun AppIconDetailSheet(
       AppIconDetailSourceCard(row, source, provenance, activePackTitle, darkTheme)
       if (row.installed && row.app.hasLauncher && row.app.userId >= 0) {
         val receipt by model.editReceipt.collectAsStateWithLifecycle()
+        val confirmed = savedChoice != null && source.confirmsEdit(savedChoice, row.apkApp.componentName)
         SingleIconActions(row, provenance, savedChoice?.sourceTitle, isPreservedPreference,
-          receipt?.takeIf { it.selectionToken == provenance.customSelection?.token && it.selectionToken == savedChoice?.token &&
-            it.revision == source?.revision }?.result,
+          if (confirmed && savedChoice.token == provenance.customSelection?.token)
+            receipt?.resultFor(row.apkApp.userId, savedChoice.token, source?.revision) else null,
           source?.shapedNames?.contains(row.app.packageName) == true,
-          savedChoice != null && source.confirmsEdit(savedChoice))
+          confirmed)
       }
       AppIconDetailRulesCard(provenance, darkTheme)
       if (row.installed) {

@@ -109,7 +109,7 @@ internal fun AppsPage(
       previousOrigin = browser.origin
     }
   }
-  val customIdentity = source?.generation?.customIconIdentity
+  val customIdentity = source?.verifiedCustomIdentity
   val customRevision by CustomIconStore.revision.collectAsStateWithLifecycle()
   val storeCustomSelections by produceState<List<CustomIconSelection>>(emptyList(), customRevision) {
     value = withContext(Dispatchers.IO) {
@@ -117,7 +117,7 @@ internal fun AppsPage(
     }
   }
   val customSelections = remember(customIdentity, source?.customDigests, storeCustomSelections) {
-    verifiedCustomSelections(customIdentity, source?.customDigests.orEmpty(), storeCustomSelections)
+    verifiedCustomSelections(source, storeCustomSelections)
   }
   val localConfig = LocalConfiguration.current
   val configKey = remember(localConfig.densityDpi, localConfig.locales) {
@@ -313,14 +313,13 @@ private fun AppsInspectionHost(
 
 /** Old archives only identify the entire set. New archives can verify one app independently. */
 internal fun verifiedCustomSelections(
-  identity: String?,
-  digests: Map<String, String>,
+  source: IconBrowserSource?,
   choices: List<CustomIconSelection>,
 ): Map<String, CustomIconSelection> {
-  if (identity == null || choices.isEmpty()) return emptyMap()
-  val allMatch = CustomIconSnapshot(choices, emptyMap()).identity == identity
-  return choices.filter { item ->
-    val expected = digests[item.packageName]
-    if (expected == null) allMatch else expected == item.digest
-  }.associateBy { it.packageName }
+  val identity = source?.verifiedCustomIdentity ?: return emptyMap()
+  if (source.customDigests.isEmpty()) {
+    if (CustomIconSnapshot(choices, emptyMap()).identity != identity) return emptyMap()
+    return choices.associateBy { it.packageName }
+  }
+  return choices.filter { source.customDigests[it.packageName] == it.digest }.associateBy { it.packageName }
 }

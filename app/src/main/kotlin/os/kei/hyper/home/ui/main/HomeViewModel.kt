@@ -751,7 +751,10 @@ internal class HomeViewModel(application: Application) : AndroidViewModel(applic
   fun updateCurrentSystemFallback() = packImportCoordinator.updateCurrentSystemFallback()
 
   private var editRefreshJob: Job? = null
-  data class EditReceipt(val selectionToken: String, val revision: String, val result: Int)
+  data class EditReceipt(val serial: Long, val selectionToken: String, val revision: String, val result: Int) {
+    fun resultFor(userSerial: Long, token: String?, currentRevision: String?): Int? =
+      result.takeIf { serial == userSerial && selectionToken == token && revision == currentRevision }
+  }
   private val _editReceipt = MutableStateFlow<EditReceipt?>(null)
   val editReceipt = _editReceipt.asStateFlow()
 
@@ -771,7 +774,7 @@ internal class HomeViewModel(application: Application) : AndroidViewModel(applic
       } catch (_: Exception) {
         null
       } ?: return@launch
-      _editReceipt.value = EditReceipt(edit.selection.token, result.first, result.second)
+      _editReceipt.value = EditReceipt(edit.serial, edit.selection.token, result.first, result.second)
     }
   }
 
