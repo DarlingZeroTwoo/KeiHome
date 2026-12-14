@@ -71,14 +71,20 @@ maskResources=reused，完整生成时才报告本轮计算的 legacyStyle 和 f
 先核对输出归档内自定义资源与当前选择的字节，再用输出更新缓存。这样先调整
 A 再调整 B 时，第二次复用包含最新 A 的归档。缓存不可写不影响已完成的 MTZ。
 
-可将设备上本轮测试选择的 ZIP 副本通过 KEIHOME_EDIT_ARCHIVE 提供给
-AdaptivePublicationTest，验证包和入口资源、独立形状标记、未改动条目、
-配置变化、路径变化和缓存损坏。测试不会导入手机主题。
+执行 `python3 scripts/checks.py icon-publication --run` 可以在主机检查包名和入口别名、
+独立形状标记、配置变化、路径变化和缓存损坏。固定的小样本始终执行。
+如需逐项比较完整重写与增量替换，请同时提供以下三份本地副本。未提供时，
+`AdaptivePublicationTest` 会跳过真实归档对照。测试不会导入手机主题。
+
+```sh
+KEIHOME_EDIT_ARCHIVE=/path/to/first-selection.zip \
+KEIHOME_EDIT_SECOND=/path/to/second-selection.zip \
+KEIHOME_LOCAL_ICON_ARCHIVE=/path/to/original-icons \
+python3 scripts/checks.py icon-publication --run
+```
 
 Pandora 上 b1330 保存圆形 79%，b1333 覆盖安装后仍为 79%，调整到
 108% 后再次保存并移除，确认选择清空、两份布局数据库与主题包摘要不变。
-将两份资源副本分别提供给 KEIHOME_EDIT_ARCHIVE 和 KEIHOME_EDIT_SECOND，
-再设置 KEIHOME_LOCAL_ICON_ARCHIVE 后运行 AdaptivePublicationTest。
 本轮在真实 ZIP 副本上，以同样的包名和入口别名比较两次重写与增量替换，
 所有条目解压后相同。此项验证覆盖归档写入，不代表手机实际导入命中缓存。
 

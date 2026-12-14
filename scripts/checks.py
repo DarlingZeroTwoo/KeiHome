@@ -59,6 +59,9 @@ GROUPS = {
     "ui-recommended-mappings": ("device", "Recommended mapping navigation, OS4 controls and actual generation", (
         UI + "RecommendedMappingsUiTest", "os.kei.hyper.home.iconpack.RecommendedMappingPipelineDeviceTest",
         "os.kei.hyper.home.iconpack.PhoneCompanionCompletionDeviceTest")),
+    "icon-publication": ("jvm", "Adaptive edits, applied icon identity and Home rebuilds across sleep", (
+        "AdaptivePublicationTest", "AppIconProvenanceTest", "IconMappingResolverTest",
+        "LauncherRebuildScheduleTest", "LauncherTaskReturnTest")),
     "icon-preservation": ("jvm", "Preserved packages, Telegram channels and applied generation notices", (
         "PreservedIconsTest", "TelegramChannelIconsTest", "PreservedIconResourcesTest",
         "IconGenerationManifestTest", "IconPackUpdateNoticeTest")),
