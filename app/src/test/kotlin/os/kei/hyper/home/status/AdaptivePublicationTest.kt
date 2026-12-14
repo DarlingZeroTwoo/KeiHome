@@ -21,6 +21,26 @@ class AdaptivePublicationTest {
   private fun publication(key: String, item: CustomIconSelection, icons: Map<String, ByteArray>) =
     AdaptivePublication(temp.root, key, listOf(AdaptivePublication.Edit(item, icons)), IconPackLimits())
 
+  private fun archive(contents: Map<String, ByteArray>): File = temp.newFile().also { file ->
+    ZipOutputStream(file.outputStream()).use { zip ->
+      for ((path, data) in contents) {
+        zip.putNextEntry(ZipEntry(path))
+        zip.write(data)
+        zip.closeEntry()
+      }
+    }
+  }
+
+  private fun assertContents(file: File, expected: Map<String, ByteArray>) {
+    ZipFile(file).use { zip ->
+      assertEquals(expected.size, zip.size())
+      assertEquals(expected.keys, zip.entries().asSequence().map { it.name }.toSet())
+      for ((path, bytes) in expected) {
+        assertArrayEquals(path, bytes, zip.getInputStream(zip.getEntry(path)).use { it.readBytes() })
+      }
+    }
+  }
+
   @Test fun boundsAndUnknownSelections() {
     assertEquals(AdaptiveEdit(AdaptiveShape.CIRCLE, 79), AdaptiveEdit.from(first))
     assertNull(AdaptiveEdit.from(first.copy(sourceId = "other")))
@@ -84,9 +104,7 @@ class AdaptivePublicationTest {
   }
 
   @Test fun exactPackageAndActivityPatchPreservesUnrelatedBytes() {
-    val input = System.getenv("KEIHOME_EDIT_ARCHIVE")?.let(::File)
-    val local = input?.let { CustomIconStore.readResources(it) } ?: mapOf(
-      "res/drawable-xxhdpi/custom.icon.png" to byteArrayOf(5, 4, 3))
+    val local = mapOf("res/drawable-xxhdpi/custom.icon.png" to byteArrayOf(5, 4, 3))
     val resources = CustomIconResources.retarget(local, names)
     val original = resources.mapValues { it.value + 1.toByte() }
     fun contents(item: CustomIconSelection, icons: Map<String, ByteArray>) = icons + mapOf(
@@ -99,12 +117,7 @@ class AdaptivePublicationTest {
         shieldedOriginal = setOf("other.app"), extraApplied = setOf("extra.app"),
         customApplied = names, shapedNames = names, customDigests = mapOf(pkg to item.digest))),
     )
-    val file = temp.newFile()
-    ZipOutputStream(file.outputStream()).use { zip ->
-      for ((name, data) in contents(first, original)) {
-        zip.putNextEntry(ZipEntry(name)); zip.write(data); zip.closeEntry()
-      }
-    }
+    val file = archive(contents(first, original))
     val seed = publication("base", first, original)
     seed.remember(file, sha256(file)) {}
     fun patch(key: String, payload: Map<String, ByteArray>, out: File = temp.newFile()) =
@@ -113,13 +126,7 @@ class AdaptivePublicationTest {
     assertFalse(patch("base", resources - resources.keys.first()))
     val out = temp.newFile()
     assertTrue(patch("base", resources, out))
-    ZipFile(out).use { zip ->
-      val expected = contents(second, resources)
-      assertEquals(expected.keys, zip.entries().asSequence().map { it.name }.toSet())
-      expected.forEach { (name, data) ->
-        assertArrayEquals(name, data, zip.getInputStream(zip.getEntry(name)).use { it.readBytes() })
-      }
-    }
+    assertContents(out, contents(second, resources))
     File(temp.root, "adaptive-base.zip").appendBytes(byteArrayOf(1))
     assertFalse(patch("base", resources))
   }
@@ -135,23 +142,17 @@ class AdaptivePublicationTest {
         "res/drawable-xxhdpi/$it.png" to item.sourceEntry.toByteArray()
       })), IconPackLimits(), exclusions)
     fun seed(manifestPackages: Set<String> = setOf(keep), extra: String? = null) {
-      val file = temp.newFile()
-      ZipOutputStream(file.outputStream()).use { zip ->
-        fun add(path: String, data: ByteArray) {
-          zip.putNextEntry(ZipEntry(path))
-          zip.write(data)
-          zip.closeEntry()
-        }
-        for (name in names) add("res/drawable-xxhdpi/$name.png", first.sourceEntry.toByteArray())
-        extra?.let { add(it, byteArrayOf(7)) }
-        add(IconGenerationManifest.PATH, IconGenerationManifest(
+      val file = archive(buildMap {
+        for (name in names) put("res/drawable-xxhdpi/$name.png", first.sourceEntry.toByteArray())
+        extra?.let { put(it, byteArrayOf(7)) }
+        put(IconGenerationManifest.PATH, IconGenerationManifest(
           preservedIconPackages = manifestPackages,
           customIconIdentity = CustomIconSnapshot(listOf(first), emptyMap()).identity,
           schemaVersion = IconGenerationManifest.CURRENT_SCHEMA,
         ).encode())
-        add(MappingProvenance.PATH, MappingProvenance.encode(MappingProvenance.Snapshot(
+        put(MappingProvenance.PATH, MappingProvenance.encode(MappingProvenance.Snapshot(
           customApplied = names, shapedNames = names, customDigests = mapOf(pkg to first.digest))))
-      }
+      })
       plan(first, preserved).remember(file, sha256(file)) {}
     }
     seed()
@@ -199,27 +200,14 @@ class AdaptivePublicationTest {
       )
     }
     fun seed(contents: Map<String, ByteArray>) {
-      val file = temp.newFile()
-      ZipOutputStream(file.outputStream()).use { zip ->
-        for ((path, data) in contents) {
-          zip.putNextEntry(ZipEntry(path))
-          zip.write(data)
-          zip.closeEntry()
-        }
-      }
+      val file = archive(contents)
       plan(a, b).remember(file, sha256(file)) {}
     }
     fun advance(x: AdaptivePublication.Edit, y: AdaptivePublication.Edit) {
       val output = temp.newFile()
       val next = plan(y, x)
       assertTrue(next.patch(output) {})
-      ZipFile(output).use { archive ->
-        val expected = full(x, y)
-        assertEquals(expected.keys, archive.entries().asSequence().map { it.name }.toSet())
-        for ((path, bytes) in expected) {
-          assertArrayEquals(path, bytes, archive.getInputStream(archive.getEntry(path)).use { it.readBytes() })
-        }
-      }
+      assertContents(output, full(x, y))
       next.remember(output, sha256(output)) {}
     }
     seed(full(a, b) + (IconGenerationManifest.PATH to full(newA, b).getValue(IconGenerationManifest.PATH)))
