@@ -238,3 +238,62 @@ Home 1029 的 `ViewWidgetConverter._applySetDrawInstruction` 从系统操作中�
 实例化代码，验证 `TickerMode.getNotifier` 和 `Ticker.muted=`。禁用时取消已登记的帧回调并
 清空标识，启用时仅给仍活跃且没有待处理帧的实例调度。这个机制和延迟计时器、共享数据更新
 各有自己的生命周期。还要确认宿主是否在翻页时更新当前实例的 `TickerMode`。
+
+#### Pandora 系统播放器的离屏对照
+
+12 月 14 日在 Pandora Android 17 上，用 `RemoteViews.DrawInstructions` 加载上面五份原始文档。
+记录的视图类型均为 `com.android.internal.widget.remotecompose.player.RemoteComposePlayer`。
+测试宿主由仪表进程创建，没有向桌面添加挂件。Home 1029 的 Flutter 播放器与 Android
+框架播放器是两套实现。下面的数据只用于判断哪些工作值得在 Home 上继续检查。
+
+`RemoteComposeDeviceTest` 的窗口模式用 `SurfaceControlViewHost` 挂载扫秒时钟。宿主没有
+连接到用户桌面。每次改变位置或可见性后预留 90 ms，接着记录约 300 ms 内子树向上
+报告的失效次数及 `ViewTreeObserver.OnDrawListener` 收到的窗口绘制次数。硬件加速下
+父容器的 `dispatchDraw` 可能不会重复调用，单看它会误判子树已经停帧。
+
+| 状态 | 裁剪后的可见宽度 | 第一轮失效 / 绘制 | 第二轮失效 / 绘制 |
+| --- | ---: | ---: | ---: |
+| 完整可见 | 500 | 16 / 16 | 9 / 9 |
+| 移出一半 | 250 | 19 / 19 | 9 / 9 |
+| 完全移出，仍为 VISIBLE | 0 | 18 / 18 | 9 / 9 |
+| 保持位置，改成 INVISIBLE | 0 | 0 / 0 | 0 / 0 |
+| 恢复 | 500 | 18 / 18 | 9 / 9 |
+
+显式隐藏能消除该窗口在观察期内的重复绘制。这里统计的是绘制回调，未测 GPU 提交、
+功耗或桌面进程的工作量。两轮观察的每段时长均为 300 至 309 ms。
+
+像素模式按文档的原始尺寸和测试上下文的 160 dpi 绘制，设备显示设置保持原样。
+四帧依次为初始、恢复首帧、重新创建播放器、再次绘制。
+
+- 计步初始为 7250。不可见期间对同一播放器依次 `reapply` 8000 和 9500 的文档副本。
+  恢复第一帧与新建播放器直接显示 9500 的结果逐像素相同，且不同于初始帧。
+- 秒钟和扫秒时钟在恢复和重新挂载后均继续变化。扫秒跨分钟后仍有更新。
+- 电量表保持静态。彩屑组件收到按下和抬起事件，四帧像素相同，未验证粒子运动。
+- 部分像素用例曾被系统冻结，恢复对应测试进程后只检查内容，不以其等待时间衡量性能。
+
+复测可使用[匹配的主包和测试包](testing.md)，预先确认样本与上文 SHA-256 一致。
+将一份已核验的 `.rc` 以原文件名推到 `/data/local/tmp/` 下未占用的位置。指定测试类和参数，
+检查 `OK (1 test)` 以及 `KeiHomeRcTest` 日志。未传样本参数时该项跳过。
+
+```sh
+adb -s "$SERIAL" shell am instrument -w -r \
+  -e class os.kei.hyper.home.RemoteComposeDeviceTest \
+  -e remoteSample "$NAME" -e remoteSha256 "$SHA256" \
+  os.kei.hyper.home.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+像素模式从应用缓存的 `rc-$SHA256` 获取 `0.png` 至 `3.png`，导出核对后只删除本次创建的
+文件和空目录。窗口模式为 `experimental_sweep_clock1.rc` 额外传入 `-e remoteWindow true`，
+结束后释放独立窗口。测试完成后移除对应的临时 `.rc`。
+
+这次保留正式签名的 R8 主包 b1354。最初两次启动 AndroidJUnitRunner 缺少 Kotlin 和
+AndroidX Tracing 的未混淆类，仪表进程退出。仅本次测试包额外打入标准库和 Tracing，
+仅运行不依赖主包内部符号的上述用例。b1357 验证五份像素样本，b1360 再验计步及两轮窗口。
+本地记录在 `.artifacts/continue1214/multi/remote/` 的 `b1357/player-*`、
+`player-step_progress_arc.rc`、`window-first` 和 `window-experimental_sweep_clock1.rc`。
+测试前后的两份布局库、自定义图标配置、主题 icons、深浅模式及 Home、SystemUI、
+system_server 进程一致。后续涉及应用内部代码的测试仍需使用配套构建。
+
+现有桌面布局还没有能确认进入 `ViewWidgetConverter` 的动态文档。实际接入前需核对实例
+所属页面、堆叠和拖动预览的可见范围，保留局部更新与到期时间，验证同一实例的返回首帧。
+本轮未给 Home 增加全局停帧开关。
