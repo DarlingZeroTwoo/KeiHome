@@ -17,9 +17,17 @@ ROLES = {
         "IconCacheV2.evictDesktopMonochrome", "ShortcutInfoModel.setDrawableHandle",
         "ListNotifierMixin._notifyIdUpdate"],
     "HotseatThemeBackground.update": [
-        "HotseatThemeBackgroundData.parse", "RxObjectMixin.value=", "HotseatThemeBackground._disposeAfterFrame"],
+        "HotseatThemeBackgroundData.parse", "Image.dispose", "RxObjectMixin.value=", "HotseatThemeBackground._disposeAfterFrame"],
     "HotseatThemeBackgroundData.parse": [
-        "decodeNinePatchChunk", "HotseatThemeBackgroundData._sliceFromChunk"],
+        "decodeNinePatchChunk", "HotseatThemeBackgroundData._sliceFromChunk", "Image.dispose"],
+    "HotseatThemeBackgroundData._sliceFromChunk": ["NinePatchChunk.isDegenerate"],
+    "ViewWidgetConverter.releaseRemoteComposeForTeardown": [
+        "ViewWidgetConverter.clearRemoteComposeStateUpdater", "ViewWidgetConverter.clearRcClickResponses"],
+    "_RemoteComposePlayerViewState.didUpdateWidget": [
+        "ChangeNotifier.removeListener", "ChangeNotifier.addListener", "List.clear",
+        "_RemoteComposePlayerViewState._onContent"],
+    "_RemoteComposePlayerViewState.dispose": ["ChangeNotifier.removeListener"],
+    "_RemoteComposePlayerViewState._scheduleNextFrame": ["List._growToNextCapacity"],
     "HotseatThemeBackground._disposeAfterFrame": ["SchedulerBinding.endOfFrame", "Future.then"],
     "RemoteComposeFrameDriver.clampNextFrame": ["RemoteComposeFrameDriver._defaultFps"],
     "IconTitleColorController._reload": ["ThemeResourcesSystem.getColor", "ValueNotifier.value="],
@@ -40,8 +48,10 @@ ROLES = {
     "MamlWidgetGetxController.executePause": ["MamlLifecycleGuard.pause"],
     "_RemoteComposeViewState._refresh": ["ValueNotifier.value=", "_RemoteComposeViewState._ensureTicking"],
     "_RemoteComposeViewState.didUpdateWidget": [
+        "_RemoteComposeViewState._ensureTicking", "RemoteComposeDocument.canBeDisplayed",
         "RemoteComposeDocument.applyUpdate", "RemoteComposeBitmapCache.evict",
-        "_RemoteComposeViewState._ensureTicking"],
+        "_RemoteComposeViewState._submitBitmaps", "_RemoteComposeViewState._submitFonts",
+        "_RemoteComposeViewState._maybeStartTicker", "RemoteComposeState.disposePersistentOffscreen"],
     "FolderInfoModel.markTitleEditedByUser": ["_LinkedHashSetMixin.add"],
     "FolderInfoModel.clearTitleEditedByUser": ["_LinkedHashSetMixin.remove"],
     "FolderInfoModel.isTitleEditedByUser": ["_LinkedHashSetMixin.contains"],
@@ -88,10 +98,13 @@ def inspect(image):
             raise ValueError(f"{owner}: expected one linked implementation, got {len(matches)}")
         result[owner] = matches[0]
 
-    for owner in ("FolderClingGetxController.titleExitEditingMode", "FolderHelper._updateFolderTitleAsync"):
+    for owner in ("FolderClingGetxController.titleExitEditingMode", "FolderHelper._updateFolderTitleAsync",
+                  "_RemoteComposePlayerViewState.didUpdateWidget", "HotseatThemeBackground.update",
+                  "ViewWidgetConverter.releaseRemoteComposeForTeardown", "_RemoteComposeViewState.didUpdateWidget",
+                  "HotseatThemeBackground._disposeAfterFrame"):
         first_calls = [min(sites) for sites in result[owner][1].values()]
         if first_calls != sorted(first_calls):
-            raise ValueError(f"{owner}: title handling order changed")
+            raise ValueError(f"{owner}: call order changed")
 
     slots = set()
     for action in ("mark", "clear", "is"):
@@ -126,6 +139,12 @@ if __name__ == "__main__":
                               ("IconPackageRefresher.refreshPackageIcons", None),
                               ("HotseatThemeBackgroundData.parse", None),
                               ("HotseatThemeBackground._disposeAfterFrame", None),
+                              ("HotseatThemeBackgroundData._sliceFromChunk", None),
+                              ("_RemoteComposePlayerViewState.didUpdateWidget", None),
+                              ("_RemoteComposePlayerViewState.dispose", None),
+                              ("ViewWidgetConverter.releaseRemoteComposeForTeardown", None),
+                              ("_RemoteComposeViewState.didUpdateWidget", None),
+                              ("_RemoteComposePlayerViewState._scheduleNextFrame", None),
                               ("IconTitleColorController._reload", None),
                               ("FolderIconWidget._folderTitleTextStyle", None),
                               ("_RemoteComposeViewState._maybeStartTicker", None),

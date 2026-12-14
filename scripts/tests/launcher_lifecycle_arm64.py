@@ -15,7 +15,7 @@ def exercise(image, report):
         [(address, _)] = image.syms[name]
         return address
 
-    def run(start, stops, values, registers):
+    def run(start, stops, values, registers, expected_words=None):
         cpu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
         page = start & ~4095
         cpu.mem_map(page, 8192)
@@ -31,6 +31,8 @@ def exercise(image, report):
         for _ in range(64):
             pc = cpu.reg_read(arm.UC_ARM64_REG_PC) or start
             if pc in stops:
+                for addr, value in (expected_words or {}).items():
+                    assert struct.unpack("<I", cpu.mem_read(addr, 4))[0] == value, hex(addr)
                 return pc, cpu.reg_read(arm.UC_ARM64_REG_X0)
             cpu.emu_start(pc, END, count=1)
         raise ValueError("branch did not reach a verified boundary")
@@ -115,4 +117,85 @@ def exercise(image, report):
         pc, result = run(clamp + 0xc4, {END}, {STACK+8: END}, {1: 17, 19: requested})
         assert pc == END and result == max(17, requested)
         cases.append(f"frame floor=17 request={requested}")
+    # The player has its own post-frame queue, separate from the document ticker.
+    player, _ = report["roles"]["_RemoteComposePlayerViewState._scheduleNextFrame"]
+    for pending in (False, True):
+        pc, _ = run(player + 0x24, {player + 0x48, END},
+                    {STATE + 0x1f: NULL + (32 if pending else 48), STACK + 8: END}, {0: STATE})
+        assert pc == (END if pending else player + 0x48)
+        cases.append(f"player frame coalescing pending={pending}")
+
+    # A removed player can clear its own slot and/or its own state updater.
+    # Neither slot may invalidate a newer attachment. Test the actual stores.
+    removed = entry("ViewWidgetConverter._onRemoteComposePlayerRemoved")
+    player, replacement = STATE + 0x200, STATE + 0x400
+    for owner in (player, replacement):
+        for updater in (NULL, player + 32, replacement + 32):
+            installed = player + 32
+            run(removed, {END}, {STATE + 0x17b: owner, STATE + 0x17f: installed, player + 0xf: updater},
+                {1: STATE, 2: player},
+                {STATE + 0x17b: NULL if owner == player else owner,
+                 STATE + 0x17f: NULL if updater == installed else installed})
+            cases.append(f"player detached current={owner == player} updater={updater == installed} empty={updater == NULL}")
+
+    changed, edges = report["roles"]["_RemoteComposeViewState.didUpdateWidget"]
+    apply, = edges["RemoteComposeDocument.applyUpdate"]
+    for displayable in (False, True):
+        for previous_partial in (False, True):
+            pc, _ = run(changed + 0x250, {apply, changed + 0x344},
+                        {STACK - 8: STATE, STATE + 0x1b: player, player + 0xaf: NULL + (32 if previous_partial else 48)},
+                        {0: NULL + (32 if displayable else 48)})
+            assert pc == (apply if displayable and not previous_partial else changed + 0x344)
+            cases.append(f"document update displayable={displayable} priorFlag={previous_partial}")
+    release, = edges["RemoteComposeState.disposePersistentOffscreen"]
+    for shared in (False, True):
+        pc, _ = run(changed + 0x360, {release, changed + 0x380},
+                    {player + 0x27: STATE, replacement + 0x27: STATE if shared else STATE + 32},
+                    {1: player, 2: replacement})
+        assert pc == (changed + 0x380 if shared else release)
+        cases.append(f"document state shared={shared}")
+
+    # Stale decodes dispose their own image. They must not replace the current
+    # value or schedule disposal of an image already in use by a newer request.
+    update, edges = report["roles"]["HotseatThemeBackground.update"]
+    dispose, = edges["Image.dispose"]
+    publish, = edges["RxObjectMixin.value="]
+    defer, = edges["HotseatThemeBackground._disposeAfterFrame"]
+    assert publish + 8 == defer
+    for generation in (6, 7):
+        pc, _ = run(update + 0x158, {update + 0x16c, update + 0x1d4},
+                    {STACK - 0x70: STATE, STACK - 0x80: generation, STATE + 0xb: 7}, {})
+        assert pc == update + (0x1d4 if generation == 7 else 0x16c)
+        cases.append(f"dock decode current={generation == 7}")
+    for has_image in (False, True):
+        value = STATE + 256 if has_image else NULL
+        pc, _ = run(update + 0x1ac, {dispose, update + 0x1cc},
+                    {STACK - 0x78: STATE, STATE + 0x17: value}, {})
+        assert pc == (dispose if has_image else update + 0x1cc)
+        cases.append(f"superseded dock image disposable={has_image}")
+        for old in (NULL, STATE + 512):
+            pc, _ = run(update + 0x22c, {publish, update + 0x24c},
+                        {STACK - 0x78: STATE, STATE + 0x17: value}, {0: old})
+            assert pc == (publish if has_image or old != NULL else update + 0x24c)
+            cases.append(f"dock replace old={old != NULL} new={has_image}")
+    after, edges = report["roles"]["HotseatThemeBackground._disposeAfterFrame"]
+    end_frame, = edges["SchedulerBinding.endOfFrame"]
+    for previous in (NULL, STATE):
+        pc, _ = run(after + 0x28, {END, end_frame}, {STACK + 8: END, TABLE + 0x11d0: STATE},
+                    {0: previous})
+        assert pc == (END if previous == NULL else end_frame)
+        cases.append(f"defer previous dock image={previous != NULL}")
+
+    parse, edges = report["roles"]["HotseatThemeBackgroundData.parse"]
+    chunk, = edges["decodeNinePatchChunk"]
+    slice_image, = edges["HotseatThemeBackgroundData._sliceFromChunk"]
+    for data in (NULL, STATE):
+        pc, _ = run(chunk + 4, {slice_image, parse + 0x98}, {STACK - 0xa8: STATE}, {0: data})
+        assert pc == (parse + 0x98 if data == NULL else slice_image)
+        cases.append(f"dock nine-patch present={data != NULL}")
+    for width, height in ((1, 8), (8, 1), (2, 2), (200, 48)):
+        pc, _ = run(parse + 0xa0, {parse + 0xb8, parse + 0x148},
+                    {STATE + 0xf: width, STATE + 0x17: height}, {1: STATE})
+        assert pc == parse + (0x148 if min(width, height) > 1 else 0xb8)
+        cases.append(f"dock source dimensions={width}x{height}")
     return cases

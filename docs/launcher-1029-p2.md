@@ -84,7 +84,7 @@ python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inp
 
 ## 12 月 14 日复核
 
-沿用上面的 1029 原包和命令。当前检测 34 个角色，11 次破坏必要条件的
+沿用上面的 1029 原包和命令。首轮检测 34 个角色，11 次破坏必要条件的
 负例均被拒绝。24 个分支场景中，新增 8 个针对 RemoteCompose 的
 `_maybeStartTicker`。从各个托管谓词返回处起步，提供已有 timer、ticker 和
 合成的文档指针，观察到以下分支。
@@ -105,12 +105,13 @@ python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inp
 
 应用标题的 `IconTitleColorController._reload` 读取主题颜色并更新
 ValueNotifier。文件夹标题有单独的 `_folderTitleTextStyle` 和网格字号读取。
-两条路径需要分开实测。该结果不证明文件夹忽略应用标题色，也没有修改
-现有标题选项。上述断言仅用于离线核对，不参与运行时版本判断。
+后续已定位独立取色与标准阴影分支，分别完成应用和文件夹的真机对照。
+见[独立标题及标准阴影](launcher-1029-appearance.md#12-月-14-日独立标题及标准阴影)。
+上述离线检查不参与运行时版本判断。
 
 ### 帧调度下限与文件夹样式
 
-后续补测增加 `RemoteComposeFrameDriver.clampNextFrame`。当前共 35 个角色、
+后续补测增加 `RemoteComposeFrameDriver.clampNextFrame`。该轮共 35 个角色、
 12 个负例、33 个分支场景。直接执行 1029 的入口确认 -1 原样返回，0 在查询
 默认帧率前变成 1，正数保持。模拟取整后间隔为 17 时，1、16、17 和 1000
 分别得到 17、17、17 和 1000。这里的 17 是测试输入，不能当成机型固定值。
@@ -120,3 +121,36 @@ ValueNotifier。文件夹标题有单独的 `_folderTitleTextStyle` 和网格字
 1029 文件夹图标标题构造器在取得网格字号前保存 x2，分配样式后将同一参数
 写入样式字段。字号从另一路读取。仅凭这个入口无法断言上游颜色来源或安全
 构造阴影列表，不能直接用应用标题色替代所有文件夹状态。
+
+### Dock 和 RemoteCompose 生命周期补测
+
+在同一份 1029 libapp.so 上运行以下命令。分支检查需要 Unicorn 和保留嵌入
+符号的原始 ARM64 镜像，变异只作用于内存副本。共确认 40 个入口及其调用
+关系，拒绝 18 组变异，执行 63 个分支场景，包含上文的基础用例。
+
+```sh
+python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inputs/launchers/1029/libapp.so
+bash scripts/tests/dock-glass/run_tests.sh
+```
+
+| 路径 | 1029 上核实的行为 | 仍需实机确认 |
+| --- | --- | --- |
+| 主题图解码 | 过期结果只释放刚解码的图片。新旧都为空时跳过发布。替换已有图片时，旧图延迟到帧末释放 | 快速切主题、切深浅、锁屏返回时旧图是否残留或提前消失 |
+| 九宫格 | 检查有没有解码出的分割数据，以及无分割数据时宽或高只有一像素的处理分支 | 用带非对称拉伸区的真实主题检查边缘、圆角、缩放和内容边距 |
+| Player | 已有待处理帧时合并新请求。检查更新和销毁时监听器移除与重新注册的调用顺序 | 切页后恢复首帧、换源和重挂载时是否有重复回调 |
+| 共享状态 | 旧 Player 和更新器按身份分别解绑，不能清除新持有者。检查局部更新分支，复用同一状态时跳过持久离屏资源释放 | 覆盖离屏期间变更进度、时钟跨分钟、动画切换和资源替换，核对恢复画面与最新数据 |
+
+Dock 几何通过 54173 项检查。用同一 Release 链接产物运行
+`scripts/tests/dock-glass/` 下的 test_bridge、test_refresh、test_modes、
+test_glass_scope，分别通过 4457、1692、630、593 项。1029 结构解析得到
+`glass_child=1`，结构与拒绝用例通过 129 项。这些检查不能判断实际的主题图
+与玻璃前后关系、透明度或渲染开销。
+
+现有三份 MTZ 的 com.miui.home 均为空归档，两个 ZIP 也没有
+`hotseat_background.9.png` 或 `hotseat_background.png`。Pandora 的活动主题
+未提供 com.miui.home，缓存中的五个 mrc 文件均为空。当前桌面组件记录、
+缓存和布局未能证实有 RemoteCompose 实例。MAML 不计为该引擎的样本。
+保留系统调度与现有 Dock 绘制行为。下一轮先确认主题确实加载了对应背景、
+动态组件确实进入 Player 或 Document 路径，再按上表做对照。
+原始回执在 `.artifacts/continue1214/` 下的 branches.json、dock.log
+及各项 dock-*.json。
