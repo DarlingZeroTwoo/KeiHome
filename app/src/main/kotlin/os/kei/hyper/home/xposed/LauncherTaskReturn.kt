@@ -1,6 +1,7 @@
 package os.kei.hyper.home.xposed
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -25,6 +26,7 @@ internal class LauncherTaskReturn private constructor(
   private val user: Int,
   private val before: List<LauncherTask>,
 ) {
+  @SuppressLint("MissingPermission") // Lint checks the APK manifest, not the system_server identity checked below.
   fun restoreIfUncovered(stillAsleep: () -> Boolean): Boolean {
     val id = replacementHome(before, snapshot(manager), user) ?: return false
     // Only the system_server monitor may restore tasks. The app requests no task permission.
