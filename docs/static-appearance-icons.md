@@ -366,3 +366,22 @@ Follow-up on 2026-11-25 with 115000805–115000808 on the same phone:
   archive (see [maml-launcher-performance.md](maml-launcher-performance.md)).
 - Survive a real `ValidateThemeTask` with each copy active, and a reboot.
 - Palette on/off transitions with flattened palette selectors.
+
+### Returning from keyguard on Home 1029
+
+With a real pair of light and dark icon archives, check both starting tasks after a
+mode switch. On Pandora, killing the sleeping Home removed its activity without saved
+state. The replacement appeared behind the previous app, so checking only the new PID
+missed a visible regression. Check the resumed activity after dismissal as well.
+
+- On the desktop, wake before the three-second delay. The original PID and desktop
+  should survive. Sleep again for seven seconds. Expect one rebuild, a fresh Home task
+  and the desktop on dismissal. Repeat in the opposite mode.
+- With an app foregrounded, let the rebuild complete in each mode. That app must remain
+  foregrounded. No task restoration should run in these two cases.
+- Compare the moving transition separately from the settled desktop. The wallpaper can
+  precede the icons and clock. Check for another disappearance after they settle.
+
+These checks passed on OS4.0.10.0.XBLCNXM with the system dismissal of an uncredentialed
+keyguard. Biometric unlock and a wake racing the creation of the replacement task are
+outside this check. Restoration is best effort and never scheduled again after wake.
