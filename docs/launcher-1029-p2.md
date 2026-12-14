@@ -187,7 +187,7 @@ python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inp
 `SAMPLES` 指向相邻的 `samples` 目录。四组读取回归覆盖日夜异图、重复路径、过大条目及损坏分割数据。
 
 [主题图和 Glass 的子项顺序](dock-glass-refresh.md#themed-hotseat)已单独验证。
-本次没有在用户设备加载第三方主题，叠加后的图层效果、深浅异图切换、锁屏往返与 Pad 仍待实测。
+[手机锁屏往返](launcher-1029-release.md#12-月-15-日手机复验)已验证当前主题和深浅图标切换。第三方主题的叠加效果与日夜异图只确认资源和渲染路径，有具体反馈时再用原主题复现。Pad 不在本轮范围。
 
 #### 用真实文档核对 RemoteCompose 调度
 
