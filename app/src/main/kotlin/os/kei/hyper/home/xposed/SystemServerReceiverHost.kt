@@ -117,8 +117,8 @@ internal class SystemServerReceiverHost(
     onAppearanceStatus = { message -> xposed.log(Log.INFO, LauncherAppsDispatchCoordinator.TAG, message) },
     onAppearancePrepared = onAppearancePrepared,
     onAppearanceReplaced = onArchiveReplaced,
-    onLauncherRebuild = { user ->
-      LauncherThemePoke.restart(launcherUid(), user, "KeiHome fixed-appearance icons")
+    onLauncherRebuild = { user, stillDue ->
+      LauncherThemePoke.restart(launcherUid(), user, "KeiHome fixed-appearance icons", stillDue)
     },
   )
 

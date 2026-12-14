@@ -148,9 +148,14 @@ and lets the system start Home again:
   3 s. A screen that turns on earlier cancels the attempt until the following screen-off.
   The workspace, Dock and folders already changed through the batch; the rebuild completes
   the drawer. Home returns to its first page, which the user does not see.
-- **After an import is applied:** at once. Themes' own theme change has just reloaded Home
+- **After an import is applied on an unlocked, interactive display:** at once. Themes' own theme change has just reloaded Home
   with the system-following original. A sync that replaces that original
   (`applied … after apply`) or restores it during an opt-out reimport is urgent.
+  With keyguard showing, the import waits for screen-off. An import while asleep starts
+  a fresh 3 s delay. A screen-off event, a newer ordinary switch or a failed dispatch
+  clears the earlier permission to rebuild immediately. After service lookup and before
+  requesting the restart, the worker rechecks the live power state and, when awake,
+  keyguard visibility. This also covers wake-up before the screen-on broadcast arrives.
 - system_server watches `/data/system/theme` (`CLOSE_WRITE`, `MOVED_TO` on `icons`) and syncs
   50 ms after Themes writes the archive, instead of waiting for a later event. Events whose
   archive identity matches the last sync's active or staged copy are our own swaps and are

@@ -1,6 +1,7 @@
 package os.kei.hyper.home.xposed
 
 import os.kei.hyper.home.iconpack.IconPackBudgets
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -45,7 +46,7 @@ internal class IconPackImportMonitor(
   /** Themes replaced the archive after the transition; Home must reload icons in place. */
   private val onAppearanceReplaced: () -> Unit = {},
   /** Ends Home's process for a user so a new engine reads every icon; returns a status. */
-  private val onLauncherRebuild: (userId: Int) -> String = { "unavailable" },
+  private val onLauncherRebuild: (userId: Int, stillDue: () -> Boolean) -> String = { _, _ -> "unavailable" },
 ) {
   private val importLifecycle = RestartableMonitor<Context>(::ImportWatch, onFailure)
   private val appearanceLifecycle = RestartableMonitor<Context>(::AppearanceWatch, onFailure)
@@ -113,11 +114,14 @@ internal class IconPackImportMonitor(
 
     private fun interactive(): Boolean = base.getSystemService(PowerManager::class.java)?.isInteractive != false
 
+    private fun unlocked() = base.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
+
     fun requestLauncherRebuild(urgent: Boolean) {
       if (closed) return
       handler.post {
         if (closed) return@post
-        rebuild.archiveReplaced(interactive(), urgent)?.let(::scheduleRebuild)
+        val delay = rebuild.archiveReplaced(interactive(), urgent && unlocked())
+        if (delay == null) handler.removeCallbacks(rebuildLauncher) else scheduleRebuild(delay)
       }
     }
 
@@ -127,10 +131,13 @@ internal class IconPackImportMonitor(
     }
 
     private val rebuildLauncher = Runnable {
-      if (closed || !rebuild.due(interactive())) return@Runnable
+      if (closed || !rebuild.pending) return@Runnable
       try {
         val user = NativeMonetPlatformMembers.currentUser.invoke(null) as Int
-        val status = onLauncherRebuild(user)
+        val status = onLauncherRebuild(user) {
+          val awake = interactive()
+          !closed && rebuild.due(awake, keyguardShowing = awake && !unlocked())
+        }
         if (!status.startsWith("restarted")) rebuild.retry()
         onAppearanceStatus("Launcher rebuild after the icon archive change: $status")
       } catch (failure: Exception) {

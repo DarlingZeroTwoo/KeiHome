@@ -11,8 +11,8 @@ package os.kei.hyper.home.xposed
  * turns on again before then cancels the attempt until the next screen-off.
  *
  * Right after an import is applied, Themes' own theme change has already reloaded Home and
- * Home keeps the original it opened then. That change is urgent: Home is rebuilt at once, as
- * part of the same apply, so the applied pack is complete without a later screen-off.
+ * Home keeps the original it opened then. Only an interactive apply may rebuild in view.
+ * Once the screen goes off, even a queued apply must respect the full screen-off delay.
  *
  * Not thread-safe; the owner calls it from one worker.
  */
@@ -24,22 +24,23 @@ internal class LauncherRebuildSchedule(val delayMs: Long = DELAY_MS) {
   /** Returns the delay to wait, or null to wait for the next screen-off. */
   fun archiveReplaced(interactive: Boolean, urgent: Boolean = false): Long? {
     pending = true
-    if (urgent) {
-      urgentPending = true
-      return 0
-    }
+    urgentPending = urgent && interactive
+    if (urgentPending) return 0
     return if (interactive) null else delayMs
   }
 
   private var urgentPending = false
 
   /** Returns the delay to wait, or null when Home needs no rebuild. */
-  fun screenOff(): Long? = if (pending) delayMs else null
+  fun screenOff(): Long? {
+    urgentPending = false
+    return if (pending) delayMs else null
+  }
 
-  /** True only once per pending change, and only while the screen is still off. */
-  fun due(interactive: Boolean): Boolean {
+  /** PowerManager may report a transition before the broadcast reaches this worker. */
+  fun due(interactive: Boolean, keyguardShowing: Boolean = false): Boolean {
     if (!pending) return false
-    if (interactive && !urgentPending) return false
+    if (interactive != urgentPending || (interactive && keyguardShowing)) return false
     pending = false
     urgentPending = false
     return true
@@ -47,6 +48,7 @@ internal class LauncherRebuildSchedule(val delayMs: Long = DELAY_MS) {
 
   /** The rebuild did not happen; try again at the next screen-off. */
   fun retry() {
+    urgentPending = false
     pending = true
   }
 

@@ -92,7 +92,7 @@ internal object LauncherThemePoke {
    * `ActivityManagerInternal.killProcess`, which records the exit and allows the restart.
    * Takes the ActivityManager lock; call it from a worker that holds no system lock.
    */
-  fun restart(launcherUid: Int, userId: Int, reason: String): String {
+  fun restart(launcherUid: Int, userId: Int, reason: String, stillDue: () -> Boolean): String {
     if (launcherUid < 0) return "no-launcher-uid"
     val uid = userId * PER_USER_RANGE + launcherUid % PER_USER_RANGE
     val ams = service
@@ -101,8 +101,10 @@ internal object LauncherThemePoke {
     val internal = Class.forName("android.app.ActivityManagerInternal", false, loader)
     val service = Class.forName("com.android.server.LocalServices", false, loader)
       .getMethod("getService", Class::class.java).invoke(null, internal) ?: return "no-ami"
-    internal.getMethod("killProcess", String::class.java, Int::class.javaPrimitiveType, String::class.java)
-      .invoke(service, LAUNCHER, uid, reason)
+    val kill = internal.getMethod("killProcess", String::class.java, Int::class.javaPrimitiveType, String::class.java)
+    // Service lookups can overlap wake-up. Check immediately before dispatch.
+    if (!stillDue()) return "deferred-screen-transition"
+    kill.invoke(service, LAUNCHER, uid, reason)
     return "restarted uid=$uid"
   }
 
