@@ -125,9 +125,9 @@ ValueNotifier。文件夹标题有单独的 `_folderTitleTextStyle` 和网格字
 ### Dock 和 RemoteCompose 生命周期补测
 
 在同一份 1029 libapp.so 上运行以下命令。分支检查需要 Unicorn 和保留嵌入
-符号的原始 ARM64 镜像，变异只作用于内存副本。确认 57 个入口及其调用关系，
-拒绝 36 组变异。默认执行 182 个分支场景。加入下文的四张 Dock 图片和五份
-RemoteCompose 文档后共 208 个场景。
+符号的原始 ARM64 镜像，变异只作用于内存副本。确认 68 个入口及其调用关系，
+拒绝 47 组变异。默认执行 218 个分支场景。加入下文的四张 Dock 图片及五份
+RemoteCompose 文档后共 244 个场景。
 
 ```sh
 python3 scripts/tests/launcher-lifecycle.py --negative --branches .artifacts/inputs/launchers/1029/libapp.so
@@ -138,6 +138,7 @@ bash scripts/tests/dock-glass/run_tests.sh
 | --- | --- | --- |
 | 主题图解码 | 过期结果只释放刚解码的图片。新旧都为空时跳过发布。替换已有图片时，旧图延迟到帧末释放 | 快速切主题、切深浅、锁屏返回时旧图是否残留或提前消失 |
 | 九宫格 | 检查有没有解码出的分割数据，以及无分割数据时宽或高只有一像素的处理分支 | 用带非对称拉伸区的真实主题检查边缘、圆角、缩放和内容边距 |
+| 亮度和资源路径 | 只在主题启用且资源存在时读取 Home 资源。模式不变时不清理缓存，模式变化时清理并通知。销毁时移除监听，释放旧图 | 用日夜内容不同的真实主题切换亮度，检查桌面正在使用的图、返回和 Pad |
 | Player | 已有待处理帧时合并新请求。检查更新和销毁时监听器移除与重新注册的调用顺序 | 切页后恢复首帧、换源和重挂载时是否有重复回调 |
 | 共享状态 | 旧 Player 和更新器按身份分别解绑，不能清除新持有者。检查局部更新分支，复用同一状态时跳过持久离屏资源释放 | 覆盖离屏期间变更进度、时钟跨分钟、动画切换和资源替换，核对恢复画面与最新数据 |
 
@@ -154,7 +155,7 @@ test_glass_scope，分别通过 4457、1692、630、593 项。1029 结构解析�
 保留系统调度与现有 Dock 绘制行为。下一轮先确认主题确实加载了对应背景、
 动态组件确实进入 Player 或 Document 路径，再按上表做对照。
 起初的回执在 `.artifacts/continue1214/` 下的 branches.json、dock.log
-及各项 dock-*.json。带外部样本的完整记录在 `multi/all-samples.json`。
+及各项 dock-*.json。最新完整记录在 `multi/brightness-all.json`。
 
 #### 直接检查主题 Dock 资源
 
@@ -297,3 +298,23 @@ system_server 进程一致。后续涉及应用内部代码的测试仍需使用
 现有桌面布局还没有能确认进入 `ViewWidgetConverter` 的动态文档。实际接入前需核对实例
 所属页面、堆叠和拖动预览的可见范围，保留局部更新与到期时间，验证同一实例的返回首帧。
 本轮未给 Home 增加全局停帧开关。
+
+#### 亮度、主题资源与 Dock 销毁
+
+`ThemeChangeSignals.handleConfigEvent` 将 UI mode 变化交给 `ThemeResourcesSystem.applyNightMode`。
+同一模式直接返回。模式变化时，系统更新主题资源及其备用资源的夜间标记，清理渲染缓存并
+通知主题监听器。`HotseatThemeBackground.startListening` 先移除已有观察者再登记。
+平台亮度回调进入 `update`，每次加载前递增请求序号。`dispose` 移除监听、递增序号、
+清空当前图片并释放旧图。
+
+用独立图片句柄模拟日间、夜间、再回到日间的三个请求。遍历六种解码完成顺序，分别覆盖
+组件存活及销毁两种情况。存活时只有第三次请求能发布，旧图交给帧末回收。销毁后，
+三次返回都走释放分支。测试在托管调用处暂停并注入返回值，真实回调时序仍需在桌面验证。
+
+`ThemeResourcesSystem.getResBitmap` 先检查主题开关，再按包选择 Home 专用资源或普通资源。
+选定资源缺失时取空值。`ThemeResources._getIconBitmapLocal` 按夜间标记选取不同的路径前缀。
+最小宽度 360、719 dp 进入普通分支，720、1024 dp 先检查宽屏资源。这里验证的是分支选择，
+Pad 上最终可见的尺寸和日夜换图仍待验收。
+
+使用上文「用真实文档核对 RemoteCompose 调度」中的完整命令重跑。12 月 15 日核对的结果在
+`.artifacts/continue1214/multi/brightness-{default,all}.json` 及相邻的 `.log`。
