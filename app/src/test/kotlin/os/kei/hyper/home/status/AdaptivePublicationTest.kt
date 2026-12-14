@@ -27,6 +27,47 @@ class AdaptivePublicationTest {
     assertNotEquals(AdaptivePublication.fingerprint("abc", "d"), AdaptivePublication.fingerprint("ab", "cd"))
   }
 
+  @Test fun compareWithFullArchiveOnTwoSavedEdits() {
+    val source = System.getenv("KEIHOME_LOCAL_ICON_ARCHIVE")?.let(::File)
+    val from = System.getenv("KEIHOME_EDIT_ARCHIVE")?.let(::File)
+    val to = System.getenv("KEIHOME_EDIT_SECOND")?.let(::File)
+    org.junit.Assume.assumeTrue(source != null && from != null && to != null)
+    val before = CustomIconResources.retarget(CustomIconStore.readResources(requireNotNull(from)), names)
+    val after = CustomIconResources.retarget(CustomIconStore.readResources(requireNotNull(to)), names)
+    assertNotEquals(sha256(from), sha256(to))
+    val limits = IconPackLimits()
+    val previous = first.copy(digest = sha256(from))
+    val next = second.copy(digest = sha256(to), sourceEntry = "CIRCLE:108")
+    fun full(item: CustomIconSelection, files: Map<String, ByteArray>): File {
+      val output = temp.newFile()
+      val manifest = IconGenerationManifest(
+        customIconIdentity = CustomIconSnapshot(listOf(item), emptyMap()).identity,
+        schemaVersion = IconGenerationManifest.CURRENT_SCHEMA,
+      )
+      val mapping = MappingProvenance.Snapshot(customApplied = names, shapedNames = names,
+        customDigests = mapOf(pkg to item.digest))
+      RawIconArchive.write(requireNotNull(source), output,
+        replacements = files + mapOf(IconGenerationManifest.PATH to manifest.encode(),
+          MappingProvenance.PATH to MappingProvenance.encode(mapping)), maxOutputBytes = limits.maxInputBytes)
+      return output
+    }
+    val base = full(previous, before)
+    val expected = full(next, after)
+    val output = temp.newFile()
+    AdaptivePublication(temp.root, "fixture", previous, before, limits).remember(base, sha256(base)) {}
+    assertTrue(AdaptivePublication(temp.root, "fixture", next, after, limits).patch(output) {})
+    ZipFile(output).use { actual ->
+      ZipFile(expected).use { reference ->
+        assertEquals(reference.size(), actual.size())
+        for (entry in reference.entries()) {
+          val a = reference.getInputStream(entry).use { it.readBytes() }
+          val b = actual.getInputStream(actual.getEntry(entry.name)).use { it.readBytes() }
+          assertArrayEquals(entry.name, a, b)
+        }
+      }
+    }
+  }
+
   @Test fun exactPackageAndActivityPatchPreservesUnrelatedBytes() {
     val input = System.getenv("KEIHOME_EDIT_ARCHIVE")?.let(::File)
     val local = input?.let { CustomIconStore.readResources(it) } ?: mapOf(
