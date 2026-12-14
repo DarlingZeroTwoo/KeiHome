@@ -163,6 +163,12 @@ and lets the system start Home again:
 - A primary that the store placed for the live palette is remembered by identity in Themes'
   private directory. Turning the palette off is an ordinary switch, not an applied import.
 - A failed rebuild (no launcher uid or service) is retried at the next screen-off.
+- On Home 1029 the old Home activity can finish without saved state. Its replacement
+  starts behind the previously covered app. If the main display was on the desktop,
+  the worker checks once after 600 ms for a new, unique launcher task. It restores
+  that task only if the old one vanished, the immediately underlying task now leads,
+  and the same user is still asleep. Waking cancels the callback. A foreground app,
+  unknown task metadata or a changed stack prevents restoration. No Home intent is sent.
 - An import without the option that removes a pack's copies also removes them from the
   framework validator, so syncs stop once no pack uses copies.
 - After a real theme change, Home was observed to ignore later pokes until it restarted. The

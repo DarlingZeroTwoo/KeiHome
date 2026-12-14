@@ -105,6 +105,7 @@ internal class IconPackImportMonitor(
     private val registrations = MonitorRegistrations()
     override val cleanupComplete get() = registrations.complete
     private val rebuild = LauncherRebuildSchedule()
+    private val restoreToken = Any()
 
     /** Active and staged identities from the latest sync; the watcher ignores them. */
     private var ownKeys: Set<AppearanceFileKey> = emptySet()
@@ -134,11 +135,28 @@ internal class IconPackImportMonitor(
       if (closed || !rebuild.pending) return@Runnable
       try {
         val user = NativeMonetPlatformMembers.currentUser.invoke(null) as Int
+        val restore = if (interactive()) null else try {
+          LauncherTaskReturn.capture(base, user)
+        } catch (failure: Exception) {
+          onAppearanceStatus("Home task unavailable: ${failure.javaClass.simpleName}")
+          null
+        }
         val status = onLauncherRebuild(user) {
           val awake = interactive()
           !closed && rebuild.due(awake, keyguardShowing = awake && !unlocked())
         }
         if (!status.startsWith("restarted")) rebuild.retry()
+        else if (restore != null) {
+          handler.postDelayed({
+            if (!closed && !interactive()) try {
+              if (restore.restoreIfUncovered {
+                  NativeMonetPlatformMembers.currentUser.invoke(null) == user && !closed && !interactive()
+                }) onAppearanceStatus("Restored rebuilt Home while asleep")
+            } catch (failure: Exception) {
+              onAppearanceStatus("Home restore skipped: ${failure.javaClass.simpleName}")
+            }
+          }, restoreToken, 600L)
+        }
         onAppearanceStatus("Launcher rebuild after the icon archive change: $status")
       } catch (failure: Exception) {
         rebuild.retry()
@@ -177,6 +195,7 @@ internal class IconPackImportMonitor(
           Intent.ACTION_SCREEN_OFF -> rebuild.screenOff()?.let(::scheduleRebuild)
           // Never rebuild in front of the user; the change waits for the next screen-off.
           Intent.ACTION_SCREEN_ON -> {
+            handler.removeCallbacksAndMessages(restoreToken)
             handler.removeCallbacks(rebuildLauncher)
             rebuild.screenOn()
           }
