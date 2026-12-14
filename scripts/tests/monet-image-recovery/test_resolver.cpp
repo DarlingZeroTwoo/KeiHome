@@ -276,6 +276,17 @@ int main(int argc, char** argv) {
     word(good.raw_update) = 0xa9bf79fd;
     ranges.pop_back(); view.readable_range_count = ranges.size();
     positive();
+    // Relocating a Dart PP pair in kGuardedClone's prefix must stay matched.
+    if ((word(good.guarded_clone + 8) & 0xffc003e0u) == 0x91400360u &&
+        (word(good.guarded_clone + 12) & 0xffc003e0u) == (0xf9400000u | ((word(good.guarded_clone + 8) & 31u) << 5))) {
+        const uint32_t saved_hi = word(good.guarded_clone + 8);
+        const uint32_t saved_lo = word(good.guarded_clone + 12);
+        word(good.guarded_clone + 8) = (saved_hi & ~0x003ffc00u) | (0x123u << 10);
+        word(good.guarded_clone + 12) = (saved_lo & ~0x003ffc00u) | (0x045u << 10);
+        positive();
+        word(good.guarded_clone + 8) = saved_hi;
+        word(good.guarded_clone + 12) = saved_lo;
+    }
     printf("{\"rejects\":%u,\"positives\":%u,\"clone\":%zu,\"dispose\":%zu,"
            "\"raw_update\":%zu,\"raw_create\":%zu,\"render_set\":%zu,\"render_dispose\":%zu,"
            "\"image_allocator\":%zu,\"render_allocator\":%zu,\"image_cid\":%u,\"render_cid\":%u,"

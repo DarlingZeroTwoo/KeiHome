@@ -148,8 +148,9 @@ def main():
                         ), 'review position-dependent clone-return prefix'
                     tail_digest = hashlib.sha256(tail).digest()
             normalized = normalize(words, role, tail_index)
+            assert normalized[:2] == list(words[:2]), (role, 'prefix[0..1] must stay pool-independent')
             digest = hashlib.sha256(struct.pack('<'+'I'*len(words), *normalized)).digest()
-            shape = (role, len(words), tuple(words[:4]), digest, tail_index, tail_digest)
+            shape = (role, len(words), tuple(normalized[:4]), digest, tail_index, tail_digest)
             if shape not in patterns: patterns.append(shape)
             row['roles'][role] = {'rva': pc, 'size': size}
         evidence.append(row)

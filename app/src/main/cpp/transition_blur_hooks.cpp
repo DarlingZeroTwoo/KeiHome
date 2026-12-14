@@ -55,6 +55,7 @@ void install(const IconHighlightImage& image, size_t at, uint32_t load,
     }
     if (PatchArm64Instruction(reinterpret_cast<void*>(site), load, branch) == kHookSuccess)
         __atomic_store_n(installed, 1u, __ATOMIC_RELEASE);
+    else munmap(code, size_t(page));
 }
 }
 void InstallTransitionBlur(const IconHighlightImage& image, TransitionBlurSites sites) {

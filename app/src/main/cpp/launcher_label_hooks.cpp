@@ -7,6 +7,7 @@
 #include <android/log.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <tuple>
 #include <unistd.h>
 
 extern "C" const uint8_t kh_label_folder_color[], kh_label_app_shadow[], kh_label_folder_shadow[];
@@ -18,26 +19,69 @@ bool Reject(const char* why) {
     __android_log_print(ANDROID_LOG_WARN, "KeiHomeLabels", "Labels inactive: %s", why);
     return false;
 }
-void* AllocateNear(uintptr_t call, uintptr_t refresh_call, uintptr_t page_post, uintptr_t fade_call, size_t size) {
-    const uintptr_t aligned = call & ~(uintptr_t(size) - 1);
+struct BranchSite {
+    uintptr_t site;
+    size_t bridge_offset;
+};
+void* AllocateNear(const BranchSite* sites, size_t count, size_t size) {
+    if (!count || !sites[0].site) return nullptr;
+    const uintptr_t aligned = sites[0].site & ~(uintptr_t(size) - 1);
     for (uintptr_t distance = 0x1000000; distance < 0x7000000; distance += 0x1000000) {
         for (int sign = -1; sign <= 1; sign += 2) {
             const uintptr_t hint = sign > 0 ? aligned + distance : aligned - distance;
             void* p = mmap(reinterpret_cast<void*>(hint), size, PROT_READ | PROT_WRITE,
                            MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
             if (p == MAP_FAILED) continue;
-            const int64_t delta = int64_t(reinterpret_cast<uintptr_t>(p)) - int64_t(call);
-            const int64_t refresh_delta = int64_t(reinterpret_cast<uintptr_t>(p)) - int64_t(refresh_call);
-            const int64_t page_delta = int64_t(reinterpret_cast<uintptr_t>(p)) - int64_t(page_post);
-            const int64_t fade_delta = int64_t(reinterpret_cast<uintptr_t>(p)) - int64_t(fade_call);
-            if (delta >= -0x8000000 && delta < 0x8000000 &&
-                    refresh_delta >= -0x8000000 && refresh_delta < 0x8000000 &&
-                    page_delta >= -0x8000000 && page_delta < 0x8000000 &&
-                    (!fade_call || (fade_delta >= -0x8000000 && fade_delta < 0x8000000))) return p;
+            const uintptr_t base = reinterpret_cast<uintptr_t>(p);
+            bool fits = true;
+            for (size_t i = 0; i < count; ++i) {
+                const int64_t delta = int64_t(base + sites[i].bridge_offset) - int64_t(sites[i].site);
+                if (delta < -0x8000000 || delta >= 0x8000000) {
+                    fits = false;
+                    break;
+                }
+            }
+            if (fits) return p;
             munmap(p, size);
         }
     }
     return nullptr;
+}
+bool SameProfile(const LauncherLabelProfile& a, const LauncherLabelProfile& b) {
+    return std::tie(
+        a.lines_in_x1, a.folder_color_gate, a.app_shadow_gate, a.folder_shadow_gate,
+        a.title_color_gate, a.adaptive_mask_gate, a.big_clip_gate,
+        a.builder, a.lines, a.config, a.value, a.measure, a.marquee_constructor,
+        a.marquee_wrapper_build, a.marquee_wrapper_init, a.marquee_wrapper_type,
+        a.allocation_call, a.text_allocator, a.marquee_allocator, a.lines_tail, a.after_text_init,
+        a.change_event, a.refresh_call, a.refresh_logger, a.font_refresh,
+        a.cell_call, a.cell_visibility, a.prefix_helper, a.editing, a.editing_slot,
+        a.cache_post, a.factory_root, a.cache_root, a.shortcut_cid, a.shortcut_tag, a.drag_tag,
+        a.fade_call, a.fade_wrap, a.fade_start_field, a.fade_end_field,
+        a.prefix_widget_slot, a.ticker_tag, a.cell_controller_field, a.cell_screen_field,
+        a.cell_post_expected, a.cell_root_slot, a.text_cid, a.size_cid, a.marquee_tag,
+        a.grid_slot, a.config_rx_field, a.rx_value_field, a.width_field, a.source_width_field,
+        a.ltr_slot, a.source_slot, a.text_slot, a.style_slot, a.widget_slot, a.lines_slot) ==
+        std::tie(
+        b.lines_in_x1, b.folder_color_gate, b.app_shadow_gate, b.folder_shadow_gate,
+        b.title_color_gate, b.adaptive_mask_gate, b.big_clip_gate,
+        b.builder, b.lines, b.config, b.value, b.measure, b.marquee_constructor,
+        b.marquee_wrapper_build, b.marquee_wrapper_init, b.marquee_wrapper_type,
+        b.allocation_call, b.text_allocator, b.marquee_allocator, b.lines_tail, b.after_text_init,
+        b.change_event, b.refresh_call, b.refresh_logger, b.font_refresh,
+        b.cell_call, b.cell_visibility, b.prefix_helper, b.editing, b.editing_slot,
+        b.cache_post, b.factory_root, b.cache_root, b.shortcut_cid, b.shortcut_tag, b.drag_tag,
+        b.fade_call, b.fade_wrap, b.fade_start_field, b.fade_end_field,
+        b.prefix_widget_slot, b.ticker_tag, b.cell_controller_field, b.cell_screen_field,
+        b.cell_post_expected, b.cell_root_slot, b.text_cid, b.size_cid, b.marquee_tag,
+        b.grid_slot, b.config_rx_field, b.rx_value_field, b.width_field, b.source_width_field,
+        b.ltr_slot, b.source_slot, b.text_slot, b.style_slot, b.widget_slot, b.lines_slot) &&
+        memcmp(a.factory_post, b.factory_post, sizeof(a.factory_post)) == 0 &&
+        memcmp(a.factory_expected, b.factory_expected, sizeof(a.factory_expected)) == 0 &&
+        memcmp(a.cache_expected, b.cache_expected, sizeof(a.cache_expected)) == 0 &&
+        memcmp(a.cell_replay, b.cell_replay, sizeof(a.cell_replay)) == 0 &&
+        memcmp(a.post_expected, b.post_expected, sizeof(a.post_expected)) == 0 &&
+        memcmp(a.lines_expected, b.lines_expected, sizeof(a.lines_expected)) == 0;
 }
 void Detour(uintptr_t bridge, uint32_t words[4]) {
     words[0] = 0x58000050; words[1] = 0xd61f0200;
@@ -59,9 +103,29 @@ bool InstallLauncherLabelsForVerifiedImage(const VerifiedDartImage& loaded,
     const size_t config = size_t(kh_label_config - kh_label_template);
     if (queried < 4096 || queried > 65536 || (queried & (queried-1)) || bytes > size_t(queried) ||
             config + 488 != bytes) return Reject("bridge ABI");
-    auto* bridge = static_cast<uint8_t*>(AllocateNear(loaded.base + p.allocation_call,
-            loaded.base + p.refresh_call, loaded.base + p.cell_call + 4,
-            p.fade_call ? loaded.base + p.fade_call : 0, size_t(queried)));
+    BranchSite branch_sites[13];
+    size_t branch_count = 0;
+    const auto add_site = [&](size_t site_offset, const uint8_t* entry) {
+        branch_sites[branch_count++] = {loaded.base + site_offset, size_t(entry - kh_label_template)};
+    };
+    add_site(p.allocation_call, kh_label_template);
+    add_site(p.refresh_call, kh_label_refresh);
+    add_site(p.cell_call + 4, kh_label_page_post);
+    if (p.fade_call) add_site(p.fade_call, kh_label_fade);
+    add_site(p.cache_post, kh_label_cache_post);
+    add_site(p.factory_post[0], kh_label_factory_one);
+    add_site(p.factory_post[1], kh_label_factory_two);
+    if (p.title_color_gate) {
+        add_site(p.title_color_gate, kh_label_title);
+        add_site(p.adaptive_mask_gate, kh_label_adaptive);
+        add_site(p.big_clip_gate, kh_label_big);
+        if (p.folder_color_gate) {
+            add_site(p.folder_color_gate, kh_label_folder_color);
+            add_site(p.app_shadow_gate, kh_label_app_shadow);
+            add_site(p.folder_shadow_gate, kh_label_folder_shadow);
+        }
+    }
+    auto* bridge = static_cast<uint8_t*>(AllocateNear(branch_sites, branch_count, size_t(queried)));
     if (!bridge) return Reject("near bridge unavailable");
     memcpy(bridge, kh_label_template, bytes);
     const uint64_t data[] = {
@@ -101,7 +165,7 @@ bool InstallLauncherLabelsForVerifiedImage(const VerifiedDartImage& loaded,
         munmap(bridge, size_t(queried)); return Reject("bridge RX publication");
     }
     LauncherLabelProfile again{};
-    if (!ResolveLauncherLabels(image, &again, &why) || memcmp(&p, &again, sizeof(p))) {
+    if (!ResolveLauncherLabels(image, &again, &why) || !SameProfile(p, again)) {
         munmap(bridge, size_t(queried)); return Reject("image changed before publication");
     }
     // From here all bridge memory is process-lifetime, including rollback errors.

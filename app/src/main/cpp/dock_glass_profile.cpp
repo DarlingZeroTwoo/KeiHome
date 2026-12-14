@@ -595,8 +595,10 @@ bool ResolveRecentsCorners(const IndexedArm64Image& im,DockGlassProfile& p,const
     p.recents_stacked_radius=Find(im,kDockRecentsStacked);
     const size_t task_radius=Find(im,kDockRecentsTaskRadius);
     p.recents_task_radius=task_radius;
+    if(!p.recents_stacked_radius||!task_radius)
+        return Fail(why,"native ordinary/stacked radius graph");
     const size_t task_call=Branch(im,task_radius+0xac)==p.recents_stacked_radius?0xac:0xbc;
-    if(!p.recents_stacked_radius||!task_radius||Branch(im,task_radius+task_call)!=p.recents_stacked_radius)
+    if(Branch(im,task_radius+task_call)!=p.recents_stacked_radius)
         return Fail(why,"native ordinary/stacked radius graph");
     const auto* task_role=Role(im,p.recents_task_radius,kDockRecentsTaskRadius);
     size_t radius_returns=0;

@@ -11,7 +11,7 @@ TransitionBlurSites ResolveTransitionBlur(const Arm64DartEntryIndex& im) {
     TransitionBlurSites sites;
     unsigned folders = 0, drawers = 0, initial = 0, tagReaders = 0;
     im.VisitCandidates(true, [&](size_t e, uint32_t first) {
-        if (first != 0xa9bf79fd) return true;
+        if (first != 0xa9bf79fd || ReadWord(im, e + 4) != 0xaa0f03fd) return true;
         const auto w = [&](size_t i) { return ReadWord(im, i); };
         const auto call = [&](size_t i) { return DecodeBranch26(im, i); };
         // MamlIconWidgetState.build reads the fallback tag from the same widget
