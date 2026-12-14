@@ -196,6 +196,35 @@ class BilibiliFooterTest {
     assertNotNull(BilibiliHomeFooterRuntime.findLifecycleResume(android.app.Activity::class.java))
   }
 
+  @Test fun composeEvictionNeverDisposesSynchronouslyInsideActiveComposition() {
+    // Live skin replacement (e.g. BBZQ CustomSkinApplier GARB_CHANGE) and detached skin-to-solid
+    // transitions must not dispose and recreate AbstractComposeView inline.
+    assertEquals(
+      ComposeEvictionAction.NONE,
+      composeEvictionAction(inComposition = true, evictComposition = false, hadBinding = true, composeObserved = true),
+    )
+    assertEquals(
+      ComposeEvictionAction.NONE,
+      composeEvictionAction(inComposition = false, evictComposition = false, hadBinding = true, composeObserved = true),
+    )
+    // Error/multi-match abort inside active composition defers eviction until after the frame.
+    assertEquals(
+      ComposeEvictionAction.DEFERRED,
+      composeEvictionAction(inComposition = true, evictComposition = true, hadBinding = true, composeObserved = true),
+    )
+    // Retirement / disable outside composition evicts immediately even if a prior skin switch
+    // already cleared the active binding (`hadBinding = false`, `composeObserved = true`).
+    assertEquals(
+      ComposeEvictionAction.IMMEDIATE,
+      composeEvictionAction(inComposition = false, evictComposition = true, hadBinding = false, composeObserved = true),
+    )
+    // Unobserved sessions do not trigger composition teardown.
+    assertEquals(
+      ComposeEvictionAction.NONE,
+      composeEvictionAction(inComposition = false, evictComposition = true, hadBinding = false, composeObserved = false),
+    )
+  }
+
   @Test fun profileCacheRoundTripsComposeAndLegacyProfilesAndInvalidatesOnApkChange() {
     val compose = CachedBilibiliProfile(
       homeClass = "tv.danmaku.bili.MainActivityV2",

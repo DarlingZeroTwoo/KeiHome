@@ -135,7 +135,7 @@ internal class BilibiliHomeFooterRuntime(
           chain.proceed()
         } finally {
           composing = null
-          if (matchedImages > 1) current.releaseCompose()
+          if (matchedImages > 1) current.releaseCompose(inComposition = true, evictComposition = true)
         }
       }
       hookMethod("$HOOK.image", compose.image, remaining) { chain ->
@@ -151,7 +151,7 @@ internal class BilibiliHomeFooterRuntime(
               current.observeCompose(compose, args)
             }
           }.onFailure {
-            current.releaseCompose()
+            current.releaseCompose(inComposition = true, evictComposition = true)
             Log.w(TAG, "Compose footer observation unavailable", it)
           }.getOrNull()
         } else null
@@ -318,6 +318,7 @@ internal class BilibiliHomeFooterRuntime(
     private var image: ImageView? = null
     private var binding: BilibiliComposeFooter.Binding? = null
     private var composeArtwork: BitmapDrawable? = null
+    private var composeObserved = false
     private var closed = false
     private var active = false
     private var drawingFailed = false
@@ -325,6 +326,11 @@ internal class BilibiliHomeFooterRuntime(
     private var outcome: BilibiliArtworkOutcome? = null
     private var fallbackPosted = false
     private var pendingRebind: (() -> Unit)? = null
+    private val evictComposeTask = Runnable {
+      if (!closed && binding == null && composeObserved) {
+        disposeAndRecreateFooterComposition()
+      }
+    }
     private val rebindFrame2 = Runnable {
       if (!observesCompose || !started || binding != null || !decor.isAttachedToWindow) return@Runnable
       runCatching {
@@ -423,22 +429,31 @@ internal class BilibiliHomeFooterRuntime(
       val request = args[0] ?: return null
       val observed = binding?.takeIf { it.request == request }
         ?: profile.Binding(request, decor::invalidate) { decor.post(failDrawingTask) }.also {
-          releaseCompose()
+          // Live recomposition (e.g. BBZQ custom skin GARB_CHANGE or day/night theme swap)
+          // replaces this BiliImage slot in place; never dispose the active composition mid-pass.
+          releaseCompose(inComposition = true, evictComposition = false)
           binding = it
         }
+      composeObserved = true
+      decor.removeCallbacks(evictComposeTask)
       return observed.observe(args)
     }
 
-    fun releaseCompose() {
+    fun releaseCompose(inComposition: Boolean = false, evictComposition: Boolean = true) {
       val hadBinding = binding != null
       binding?.release()
       binding = null
       composeArtwork = null
-      if (hadBinding) {
-        // Evict module-loaded Proxy InvocationHandlers from Bilibili's Compose LayoutNode and
-        // SlotTable immediately (including when backgrounded or disabled), so retired ClassLoaders
-        // are not pinned until MainActivityV2 returns to foreground or is destroyed.
-        disposeAndRecreateFooterComposition()
+      decor.removeCallbacks(evictComposeTask)
+      when (composeEvictionAction(inComposition, evictComposition, hadBinding, composeObserved)) {
+        ComposeEvictionAction.IMMEDIATE -> {
+          // Evict module-loaded Proxy InvocationHandlers from Bilibili's Compose LayoutNode and
+          // SlotTable immediately (including when backgrounded or disabled), so retired ClassLoaders
+          // are not pinned until MainActivityV2 returns to foreground or is destroyed.
+          disposeAndRecreateFooterComposition()
+        }
+        ComposeEvictionAction.DEFERRED -> decor.post(evictComposeTask)
+        ComposeEvictionAction.NONE -> Unit
       }
       decor.invalidate()
     }
@@ -451,9 +466,12 @@ internal class BilibiliHomeFooterRuntime(
         if (!tabs.isAttachedToWindow) return
         if (owner.getMethod("getHasComposition").invoke(tabs) == true) {
           owner.getMethod("disposeComposition").invoke(tabs)
+          composeObserved = false
           if (!activity.isDestroyed && !activity.isFinishing) {
             owner.getMethod("createComposition").invoke(tabs)
           }
+        } else {
+          composeObserved = false
         }
       }.onFailure { Log.d(TAG, "Footer composition could not be detached during cleanup", it) }
     }
@@ -499,7 +517,7 @@ internal class BilibiliHomeFooterRuntime(
       decor.getLocationInWindow(decorPosition)
       val compose = binding
       val bitmap = compose?.bitmap
-      if (compose?.wasDetached() == true) releaseCompose()
+      if (compose?.wasDetached() == true) releaseCompose(evictComposition = false)
       if (compose === binding && compose != null && bitmap != null &&
         !bitmap.isRecycled && compose.bounds(visibleRect)
       ) {
@@ -558,8 +576,13 @@ internal class BilibiliHomeFooterRuntime(
       source.getLocationInWindow(sourcePosition)
       val x = sourcePosition[0] - decorPosition[0]
       val y = sourcePosition[1] - decorPosition[1]
-      if (x + visibleRect.left != 0 || x + visibleRect.right != decor.width ||
-        y + visibleRect.bottom != top
+      if (!isFooterAlignedToInset(
+          x + visibleRect.left,
+          x + visibleRect.right,
+          y + visibleRect.bottom,
+          decor.width,
+          top,
+        )
       ) return clearArtwork()
 
       val applied = legacyPlacement
@@ -680,6 +703,7 @@ internal class BilibiliHomeFooterRuntime(
       decor.removeCallbacks(rebindFrame1)
       decor.removeCallbacks(rebindFrame2)
       decor.removeCallbacks(failDrawingTask)
+      decor.removeCallbacks(evictComposeTask)
       stopDrawing()
       cancelFallback()
       if (active && started) setOutcome(BilibiliArtworkOutcome.WAITING)
@@ -853,6 +877,20 @@ internal fun isFooterAlignedToInset(left: Int, right: Int, bottom: Int, decorWid
   kotlin.math.abs(left) <= 1 &&
     kotlin.math.abs(right - decorWidth) <= 1 &&
     kotlin.math.abs(bottom - insetTop) <= 1
+
+internal enum class ComposeEvictionAction { NONE, IMMEDIATE, DEFERRED }
+
+internal fun composeEvictionAction(
+  inComposition: Boolean,
+  evictComposition: Boolean,
+  hadBinding: Boolean,
+  composeObserved: Boolean,
+): ComposeEvictionAction = when {
+  !hadBinding && !composeObserved -> ComposeEvictionAction.NONE
+  !evictComposition -> ComposeEvictionAction.NONE
+  inComposition -> ComposeEvictionAction.DEFERRED
+  else -> ComposeEvictionAction.IMMEDIATE
+}
 
 /**
  * Owned, timeout-expiring reporter worker for Bilibili artwork status.
