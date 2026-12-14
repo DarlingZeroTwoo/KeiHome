@@ -51,6 +51,7 @@ class AdaptivePublicationDeviceTest {
         super.getSharedPreferences(if (name == "custom_icons_v1") prefName else name, mode)
     }
     val original = CustomIconStore.selections(app)
+    val originalPreserved = PreservedIcons.snapshot(app)
     val previews = IconPackPreviewRepository(app)
     try {
       runBlocking {
@@ -62,6 +63,12 @@ class AdaptivePublicationDeviceTest {
         val user = requireNotNull(app.getSystemService(UserManager::class.java))
           .getSerialNumberForUser(Process.myUserHandle())
         val other = InstrumentationRegistry.getArguments().getString("secondAdaptivePackage")
+        val keep = InstrumentationRegistry.getArguments().getString("preservePackage")
+        val preserved = keep?.let {
+          require(PreservedIcons.isValidPackageName(it) && it != other && it != app.packageName)
+          originalPreserved + it
+        }
+        val excluded = keep?.let { PreservedIconResources.fromInstalled(app, setOf(it), iconPackTargets(app)) {} }
         val renderer = IconPreviewRepository(app)
         suspend fun edit(percent: Int, pkg: String = app.packageName) {
           val target = InstalledIconCapability("Sample", pkg, user, true,
@@ -84,6 +91,7 @@ class AdaptivePublicationDeviceTest {
             monetUnadaptedIcons = prefs.monetUnadaptedIcons,
             monetFullBleedIconPadding = prefs.monetFullBleedIconPadding,
             darkIconDimming = prefs.darkIconDimmingConfig, dynamicIconIdleRate = prefs.dynamicIconIdleRate,
+            preservedPackages = preserved,
           )
           val elapsed = SystemClock.elapsedRealtime() - start
           assertEquals("Adaptive archive reuse", hit, handoff.singleEditReused)
@@ -95,10 +103,18 @@ class AdaptivePublicationDeviceTest {
           }
           assertTrue(handoff.file.delete())
           val entries = ZipFile(icons).use { zip ->
+            if (preserved != null) {
+              val manifest = zip.getInputStream(zip.getEntry(IconGenerationManifest.PATH)).use {
+                IconGenerationManifest.decode(it.readBytes())
+              }
+              assertEquals(preserved - CustomIconStore.selections(isolated).map { it.packageName }.toSet(),
+                manifest.preservedIconPackages)
+            }
             val digests = mutableMapOf<String, String>()
             val hash = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(65536)
             for (entry in zip.entries()) {
+              assertFalse(entry.name, excluded?.containsPath(entry.name) == true)
               zip.getInputStream(entry).use { stream ->
                 while (true) {
                   val count = stream.read(buffer)
@@ -112,7 +128,7 @@ class AdaptivePublicationDeviceTest {
           }
           android.util.Log.i("KeiHomeAdaptiveTest", "hit=$hit elapsedMs=$elapsed entries=${entries.size} " +
             "installedOnly=${prefs.installedIconsOnly} extras=${prefs.extraIconPackages.size} " +
-            "dimming=${prefs.darkIconDimmingConfig}")
+            "dimming=${prefs.darkIconDimmingConfig} preserved=$keep")
           return entries
         }
         suspend fun compareFull(candidate: Map<String, String>) {
@@ -149,6 +165,7 @@ class AdaptivePublicationDeviceTest {
       app.deleteSharedPreferences(prefName)
       root.deleteRecursively()
       assertEquals(original, CustomIconStore.selections(app))
+      assertEquals(originalPreserved, PreservedIcons.snapshot(app))
     }
   }
 }

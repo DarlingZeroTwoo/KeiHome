@@ -124,6 +124,51 @@ class AdaptivePublicationTest {
     assertFalse(patch("base", resources))
   }
 
+  @Test fun reuseWithPreservedIconsRequiresTheSameExclusionsAndCleanArchive() {
+    val keep = "os.keep.app"
+    val alias = "$keep.Disabled"
+    fun exclusions(activity: String) = PreservedIconResources(setOf(keep),
+      listOf(requireNotNull(IconPackComponent.parse("$keep/$activity"))))
+    val preserved = exclusions(alias)
+    fun plan(item: CustomIconSelection, exclusions: PreservedIconResources?) = AdaptivePublication(
+      temp.root, "preserve", listOf(AdaptivePublication.Edit(item, names.associate {
+        "res/drawable-xxhdpi/$it.png" to item.sourceEntry.toByteArray()
+      })), IconPackLimits(), exclusions)
+    fun seed(manifestPackages: Set<String> = setOf(keep), extra: String? = null) {
+      val file = temp.newFile()
+      ZipOutputStream(file.outputStream()).use { zip ->
+        fun add(path: String, data: ByteArray) {
+          zip.putNextEntry(ZipEntry(path))
+          zip.write(data)
+          zip.closeEntry()
+        }
+        for (name in names) add("res/drawable-xxhdpi/$name.png", first.sourceEntry.toByteArray())
+        extra?.let { add(it, byteArrayOf(7)) }
+        add(IconGenerationManifest.PATH, IconGenerationManifest(
+          preservedIconPackages = manifestPackages,
+          customIconIdentity = CustomIconSnapshot(listOf(first), emptyMap()).identity,
+          schemaVersion = IconGenerationManifest.CURRENT_SCHEMA,
+        ).encode())
+        add(MappingProvenance.PATH, MappingProvenance.encode(MappingProvenance.Snapshot(
+          customApplied = names, shapedNames = names, customDigests = mapOf(pkg to first.digest))))
+      }
+      plan(first, preserved).remember(file, sha256(file)) {}
+    }
+    seed()
+    assertTrue(plan(second, preserved).patch(temp.newFile()) {})
+    assertFalse(plan(second, null).patch(temp.newFile()) {})
+    assertFalse(plan(second, exclusions("$keep.Renamed")).patch(temp.newFile()) {})
+    assertFalse(plan(second, exclusions("$pkg.MainActivity")).patch(temp.newFile()) {})
+    seed(manifestPackages = emptySet())
+    assertFalse(plan(second, preserved).patch(temp.newFile()) {})
+    for (residue in listOf("res/drawable-xxhdpi/$keep.png", "nightmode/res/drawable-xxhdpi/$alias/0.png",
+        "fancy_icons/$keep#foreign.Main/manifest.xml")) {
+      seed(extra = residue)
+      assertFalse(residue, plan(first, preserved).patch(temp.newFile()) {})
+      assertFalse(residue, plan(second, preserved).patch(temp.newFile()) {})
+    }
+  }
+
   @Test fun alternateTwoEditsWithoutRollingBackTheOtherPackage() {
     val other = "os.test.second"
     val otherNames = setOf(other, "$other.Launcher")

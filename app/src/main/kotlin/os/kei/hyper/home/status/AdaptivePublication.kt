@@ -15,6 +15,7 @@ internal class AdaptivePublication(
   sourceKey: String,
   private val edits: List<Edit>,
   private val limits: IconPackLimits,
+  private val preserved: PreservedIconResources? = null,
 ) {
   class Edit(val selection: CustomIconSelection, val replacements: Map<String, ByteArray>) {
     val pkg = selection.packageName
@@ -26,12 +27,14 @@ internal class AdaptivePublication(
   private val names = edits.flatMapTo(hashSetOf()) { it.names }
   private val digests = edits.associate { it.pkg to it.selection.digest }
   private val independent = edits.isNotEmpty() && digests.size == edits.size &&
-    names.size == edits.sumOf { it.names.size } && edits.all { edit ->
+    names.size == edits.sumOf { it.names.size } &&
+    (preserved == null || names.none { preserved.containsName(it) || preserved.containsName(it.substringAfter('#')) }) &&
+    edits.all { edit ->
       edit.pkg in edit.names && AdaptiveEdit.from(edit.selection) != null &&
         edit.replacements.keys.all { NativeArchivePaths.owner(it) != null }
     }
   // A flat union would allow an activity alias to change owners without invalidating the base.
-  private val fingerprint = fingerprint(sourceKey, edits.sortedBy { it.pkg }.joinToString("\n") {
+  private val fingerprint = fingerprint(sourceKey, preserved?.aliasIdentity().orEmpty(), edits.sortedBy { it.pkg }.joinToString("\n") {
     it.pkg + ":" + it.names.sorted().joinToString(",")
   })
 
@@ -53,14 +56,25 @@ internal class AdaptivePublication(
         val generation = IconGenerationManifest.decode(archive.read(IconGenerationManifest.PATH, IconGenerationManifest.MAX_BYTES))
         val provenance = requireNotNull(MappingProvenance.decode(archive.read(MappingProvenance.PATH, MappingProvenance.MAX_BYTES)))
         if (generation.schemaVersion != IconGenerationManifest.CURRENT_SCHEMA || generation.colorOsPackages.isNotEmpty() ||
+          generation.preservedIconPackages != preserved?.packages.orEmpty() ||
           provenance.shapedNames != names || provenance.customApplied != names || provenance.customDigests.keys != digests.keys ||
           generation.customIconIdentity != CustomIconSnapshot.identityFor(provenance.customDigests) ||
           provenance.dynamicPorted.isNotEmpty()) return false
         val delta = edits.filter { provenance.customDigests[it.pkg] != it.selection.digest }
         if (delta.size > 1) return false
-        val edit = delta.singleOrNull() ?: return@use emptyMap<String, ByteArray>()
+        val edit = delta.singleOrNull()
+        val old = hashSetOf<String>()
+        if (edit != null || preserved != null) {
+          for (entry in archive.entries()) {
+            check()
+            val owner = NativeArchivePaths.owner(entry.name) ?: continue
+            // A foreign alias can require a freshly rendered shield. Defer to the full writer.
+            if (preserved?.containsName(owner) == true) return false
+            if (edit != null && owner in edit.names) old += entry.name
+          }
+        }
+        if (edit == null) return@use emptyMap<String, ByteArray>()
         if (!independentOwners(edit.pkg, edit.names, provenance)) return false
-        val old = archive.entries().asSequence().map { it.name }.filter { NativeArchivePaths.owner(it) in edit.names }.toSet()
         if (old != edit.replacements.keys) return false
         edit.replacements + mapOf(
           IconGenerationManifest.PATH to generation.copy(customIconIdentity = CustomIconSnapshot.identityFor(digests)).encode(),

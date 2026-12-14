@@ -95,6 +95,7 @@ internal object IconPackHandoffs {
     darkIconDimming: DarkIconDimmingConfig = DarkIconDimmingConfig.OFF,
     dynamicIconIdleRate: Boolean = false,
     allowRuntimeOverride: Boolean = true,
+    preservedPackages: Set<String>? = null,
     onProgress: (ColorOsGenerationProgress) -> Unit = {}): IconPackHandoff {
     val sources = if (pack.colorOsProfile != null) ColorOsFallbackRenderer.Sources(context) else null
     fun progress(stage: ColorOsGenerationStage): (Int, Int, String) -> Unit = { done, total, name ->
@@ -118,7 +119,9 @@ internal object IconPackHandoffs {
       } else os.kei.hyper.home.iconpack.CustomIconSnapshot(emptyList(), emptyMap())
     }
     val preserved = withContext(Dispatchers.IO) {
-      if (applyCustomIcons) os.kei.hyper.home.data.PreservedIcons.snapshot(context) - custom.packages else emptySet()
+      if (applyCustomIcons) {
+        (preservedPackages ?: os.kei.hyper.home.data.PreservedIcons.snapshot(context)) - custom.packages
+      } else emptySet()
     }
     val extraIcons = withContext(Dispatchers.IO) {
       if (applyCustomIcons) ExtraIcons.snapshot(context) else emptySet()
@@ -387,7 +390,7 @@ internal object IconPackHandoffs {
             edits.isNotEmpty() && edits.size == custom.selections.size && isNative && pack.source is IconPackSource.Imported &&
             !runMonet &&
             colorOsFallback == null && pack.colorOsProfile == null && (effectiveFallback == null || effectiveFallback == SystemIconFallback.DEFAULT) &&
-            preserved.isEmpty() && baseIconsFile.length() <= 128L * 1024 * 1024
+            baseIconsFile.length() <= 128L * 1024 * 1024
           ) {
             // A dimmed selector can have different PNGs and a different path set. Only
             // reuse edits exempt from dimming under the same policy as the full writer.
@@ -420,7 +423,7 @@ internal object IconPackHandoffs {
                 AdaptivePublication.Edit(item,
                   CustomIconResources.retarget(custom.resources.getValue(pkg), plannedNamesByPkg.getValue(pkg)))
               }
-              AdaptivePublication(context.cacheDir, key, candidates, repository.archiveLimits)
+              AdaptivePublication(context.cacheDir, key, candidates, repository.archiveLimits, preservedExclusions)
             }
           } else null
           val reused = incremental?.patch(publishedIcons) { caller.ensureActive() } == true
