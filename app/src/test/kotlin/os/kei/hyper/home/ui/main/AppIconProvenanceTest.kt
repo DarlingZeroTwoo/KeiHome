@@ -82,6 +82,15 @@ class AppIconProvenanceTest {
     assertTrue(matches(receipt = result.copy(status = "ALREADY_IMPORTED")))
     assertFalse(matches(receipt = result.copy(userId = 10)))
     assertFalse(matches(receipt = result.copy(localId = "another")))
+    val emptyState = os.kei.hyper.home.status.IconImportLocalState(emptyMap(), emptyMap(), null, null, null, emptySet())
+    assertFalse(refresh.terminated("request", emptyState))
+    assertTrue(refresh.terminated("request", emptyState.copy(abandoned = setOf("request"))))
+    assertTrue(refresh.terminated("request", emptyState.copy(pendingToken = "other", pendingSource = "src")))
+    assertTrue(refresh.terminated("request", emptyState.copy(result = result.copy(status = "FAILED", localId = null))))
+    assertTrue(refresh.terminated("request", emptyState.copy(result = result.copy(convertedReady = false))))
+    assertFalse(refresh.terminated("request", emptyState.copy(result = result.copy(status = "IMPORTING", localId = null))))
+    assertTrue(refresh.imported("request", emptyState.copy(result = result), 0))
+    assertFalse(refresh.imported("request", emptyState.copy(pendingToken = "request", pendingSource = "src", result = result), 0))
   }
 
   @Test fun refreshFeedbackBelongsToOneProfileAndRevision() {

@@ -49,7 +49,7 @@ internal fun AdaptiveIconEditor(
   var feedback by rememberSaveable(row.key) { mutableIntStateOf(0) }
   val current by model.browserSource.collectAsStateWithLifecycle()
   val confirmed = selection != null && current.confirmsEdit(selection, row.apkApp.componentName)
-  val removed = selection == null && current?.shapedNames?.contains(row.app.packageName) == true
+  val removed = selection == null && current.hasAppliedShapedEdit(row)
   if (feedback != 0 && (!confirmed || feedback == R.string.adaptive_edit_failed)) Text(stringResource(feedback), style = MiuixTheme.textStyles.footnote1,
     color = if (feedback == R.string.adaptive_edit_failed) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary)
   val packs by model.iconPacks.collectAsStateWithLifecycle()
@@ -82,7 +82,7 @@ internal fun AdaptiveIconEditor(
   }
   val result = rendered?.takeIf { it.first == edit }
   val preview = result?.second
-  val title = stringResource(R.string.adaptive_edit_open)
+  val title = stringResource(R.string.adaptive_origin)
   Text(stringResource(R.string.adaptive_edit_notice), style = MiuixTheme.textStyles.footnote1,
     color = MiuixTheme.colorScheme.onSurfaceSecondary)
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

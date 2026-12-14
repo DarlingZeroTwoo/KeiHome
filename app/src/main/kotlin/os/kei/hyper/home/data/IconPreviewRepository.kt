@@ -195,7 +195,15 @@ internal class IconPreviewRepository(
           return edit.render(icon, 288)
         }
         val light = sample(Configuration.UI_MODE_NIGHT_NO) ?: return@previewOrNull null
-        val dark = sample(Configuration.UI_MODE_NIGHT_YES) ?: return@previewOrNull null
+        val dark = try {
+          sample(Configuration.UI_MODE_NIGHT_YES)
+        } catch (failure: Throwable) {
+          light.recycle()
+          throw failure
+        } ?: run {
+          light.recycle()
+          return@previewOrNull null
+        }
         AppIconPreviews(light, dark)
       }
     }

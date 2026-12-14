@@ -80,8 +80,17 @@ internal fun LauncherLabelSettingsCard(model: HomeViewModel) {
     DesktopSettingProgress(status, tag = "desktop.feature.labels.progress")
     Os4AnimatedVisibility(visible = state.failed && inScope, label = "launcher-labels-retry") {
       BasicComponent(title = stringResource(R.string.launcher_labels_retry),
-        enabled = !scopeChecking && !state.saving && (state.pending == null || supported != false), onClick = {
-          state.pendingOptions?.let(model.launcherLabels::saveAppearance) ?: state.pending?.let(model.launcherLabels::save) ?: run { model.readLauncherLabelSettings() }
+        enabled = !scopeChecking && !state.saving &&
+          ((state.pending == null && state.pendingOptions == null) || supported != false),
+        onClick = {
+          val retryMode = state.pending
+          val retryOptions = state.pendingOptions
+          if (retryMode == null && retryOptions == null) {
+            model.readLauncherLabelSettings()
+          } else {
+            retryMode?.let(model.launcherLabels::save)
+            retryOptions?.let(model.launcherLabels::saveAppearance)
+          }
         })
     }
   }

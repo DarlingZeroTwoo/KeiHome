@@ -1,6 +1,7 @@
 package os.kei.hyper.home.ui.main
 
 import androidx.compose.runtime.Immutable
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,23 +35,28 @@ internal class LauncherLabelSettings(
     field = MutableStateFlow(LauncherLabelUiState())
   private val mutex = Mutex()
   private val saves = DesktopSettingSaveQueue<LauncherLabelMode>(scope, mutex, inScope)
-
   private val appearances = DesktopSettingSaveQueue<Int>(scope, mutex, inScope)
+  private val savingMode = AtomicBoolean(false)
+  private val savingOptions = AtomicBoolean(false)
 
   fun reset() {
     appearances.reset()
     saves.reset()
+    savingMode.set(false)
+    savingOptions.set(false)
     state.value = LauncherLabelUiState()
   }
 
   suspend fun read() = mutex.withLock {
     val service = FrameworkConnection.service.value ?: return@withLock
-    if (!inScope() || state.value.saving || state.value.pending != null) return@withLock
+    if (!inScope() || state.value.saving || state.value.pending != null ||
+      state.value.pendingOptions != null) return@withLock
     try {
       val choice = LauncherLabelPreferences.read(service)
       val options = LauncherLabelPreferences.readOptions(service)
       if (FrameworkConnection.service.value === service) state.update {
-        if (it.saving) it else LauncherLabelUiState(saved = choice, options = options)
+        if (it.saving || it.pending != null || it.pendingOptions != null) it
+        else LauncherLabelUiState(saved = choice, options = options)
       }
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (_: UnsupportedOperationException) {
@@ -63,9 +69,20 @@ internal class LauncherLabelSettings(
   fun saveAppearance(options: Int) {
     if (state.value.unavailable) return
     appearances.enqueue(options,
-      onQueued = { state.update { it.copy(pendingOptions = options, saving = true, failed = false) } },
-      onFailed = { _ -> state.update { it.copy(failed = true) } },
-      onFinished = { state.update { it.copy(saving = false) } },
+      onQueued = {
+        savingOptions.set(true)
+        state.update { it.copy(pendingOptions = options, saving = true, failed = false) }
+      },
+      onFailed = { error ->
+        state.update {
+          if (error is UnsupportedOperationException) it.copy(unavailable = true, failed = false)
+          else it.copy(failed = true)
+        }
+      },
+      onFinished = {
+        savingOptions.set(false)
+        state.update { it.copy(saving = savingMode.get() || savingOptions.get()) }
+      },
     ) { service, target, batch ->
       LauncherLabelPreferences.saveOptions(service, target)
       if (batch.isCurrent()) {
@@ -79,9 +96,20 @@ internal class LauncherLabelSettings(
     if (state.value.unavailable) return
     saves.enqueue(
       mode,
-      onQueued = { state.update { it.copy(pending = mode, saving = true, failed = false) } },
-      onFailed = { _ -> state.update { it.copy(failed = true) } },
-      onFinished = { state.update { it.copy(saving = false) } },
+      onQueued = {
+        savingMode.set(true)
+        state.update { it.copy(pending = mode, saving = true, failed = false) }
+      },
+      onFailed = { error ->
+        state.update {
+          if (error is UnsupportedOperationException) it.copy(unavailable = true, failed = false)
+          else it.copy(failed = true)
+        }
+      },
+      onFinished = {
+        savingMode.set(false)
+        state.update { it.copy(saving = savingMode.get() || savingOptions.get()) }
+      },
     ) { service, target, batch ->
       LauncherLabelPreferences.save(service, target)
       if (batch.isCurrent()) {

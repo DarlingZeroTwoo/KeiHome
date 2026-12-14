@@ -426,6 +426,7 @@ internal class NativePackImportCoordinator(
       return
     }
     val generation = ++nativeImportGeneration
+    onEditPrepared(null, "")
     val selected = preferences.state.value
     val appearance = appearanceOverride ?: selected.iconPackAppearance
     val pack = original.copy(id = selected.systemIconFallback.sourceId(original.id))
@@ -505,6 +506,9 @@ internal class NativePackImportCoordinator(
         readImportState()?.let { stored ->
           _iconPacks.update { it.copy(nativeAssociations = stored.associations, nativeSources = stored.allSources) }
         }
+        if (generation == nativeImportGeneration && (!result.imported || result.convertedReady == false) && !result.pending) {
+          onEditPrepared(null, "")
+        }
         if (generation == nativeImportGeneration && result.imported && result.convertedReady != false) {
           if (result.autoApplyToken == null) {
             _iconPacks.update {
@@ -529,11 +533,15 @@ internal class NativePackImportCoordinator(
           }
         }
       } catch (cancelled: CancellationException) {
-        if (generation == nativeImportGeneration) _iconPacks.update {
-          it.copy(error = application.getString(R.string.coloros_generation_cancelled))
+        if (generation == nativeImportGeneration) {
+          onEditPrepared(null, "")
+          _iconPacks.update {
+            it.copy(error = application.getString(R.string.coloros_generation_cancelled))
+          }
         }
         throw cancelled
       } catch (failure: Exception) {
+        if (generation == nativeImportGeneration) onEditPrepared(null, "")
         val step = _iconPacks.value.generationProgress?.step
         val detail = "Icon import failed at $step, format=${pack.format}, token=${handoff?.token ?: "none"}"
         android.util.Log.e("KeiHomePackImport", detail, failure)
@@ -692,6 +700,7 @@ internal class NativePackImportCoordinator(
 
   fun abandonPendingNativeImport() {
     nativeImportGeneration++
+    onEditPrepared(null, "")
     iconPackPreparationJob?.cancel()
     iconPackPreparationJob = null
     _iconPacks.update { current ->

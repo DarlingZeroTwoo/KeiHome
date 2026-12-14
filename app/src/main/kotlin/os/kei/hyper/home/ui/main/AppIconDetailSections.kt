@@ -176,7 +176,7 @@ internal fun AppIconDetailRulesCard(
 
 @Composable
 internal fun AppIconDetailApkDiagnosticsCard(
-  comparison: @Composable () -> Unit,
+  comparison: @Composable (InstalledApkIconDiagnostics) -> Unit,
   row: IconBrowserRow,
   darkTheme: Boolean,
 ) {
@@ -192,7 +192,7 @@ internal fun AppIconDetailApkDiagnosticsCard(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       DetailSectionTitle(stringResource(R.string.browser_detail_section_apk))
       val diag = apkDiagnostics
-      if (diag?.drawableKind == ApkDrawableKind.ADAPTIVE_LAYERED) comparison()
+      if (diag?.drawableKind == ApkDrawableKind.ADAPTIVE_LAYERED) comparison(diag)
       if (diag == null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Os4ShimmerPlaceholder(Modifier.fillMaxWidth(0.75f).height(14.dp), cornerRadius = 6.dp)

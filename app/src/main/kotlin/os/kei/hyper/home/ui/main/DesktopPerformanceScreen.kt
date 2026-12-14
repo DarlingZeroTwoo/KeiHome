@@ -742,7 +742,7 @@ private fun DesktopPerformanceDiagnosticsSheet(
                   }
                   options.forEach { option ->
                     Text(
-                      text = stringResource(option.capability, hookCapabilityText(option.status)),
+                      text = stringResource(option.capability, hookCapabilityText(option.supported, option.status)),
                       style = MiuixTheme.textStyles.body2,
                       color = MiuixTheme.colorScheme.onSurfaceSecondary,
                     )
@@ -847,12 +847,11 @@ private fun nativeIssuePillColor(status: DesktopFeatureStatus, enabled: Boolean)
 }
 
 @Composable
-private fun hookCapabilityText(status: DesktopFeatureStatus): String = stringResource(
-  when (status) {
-    DesktopFeatureStatus.RESTART_REQUIRED -> R.string.desktop_perf_sheet_cap_restart
-    DesktopFeatureStatus.UNAVAILABLE -> R.string.desktop_perf_sheet_cap_unsupported
-    DesktopFeatureStatus.ACCEPTED, DesktopFeatureStatus.PENDING, DesktopFeatureStatus.SAVING ->
-      R.string.desktop_perf_sheet_cap_supported
+private fun hookCapabilityText(supported: Boolean?, status: DesktopFeatureStatus): String = stringResource(
+  when {
+    status == DesktopFeatureStatus.RESTART_REQUIRED -> R.string.desktop_perf_sheet_cap_restart
+    supported == true -> R.string.desktop_perf_sheet_cap_supported
+    supported == false -> R.string.desktop_perf_sheet_cap_unsupported
     else -> R.string.desktop_perf_sheet_cap_unknown
   },
 )

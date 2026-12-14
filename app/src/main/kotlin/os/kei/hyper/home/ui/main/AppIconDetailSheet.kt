@@ -212,18 +212,23 @@ internal fun AppIconDetailSheet(
       if (row.installed && row.app.hasLauncher && row.app.userId >= 0) {
         val receipt by model.editReceipt.collectAsStateWithLifecycle()
         val confirmed = savedChoice != null && source.confirmsEdit(savedChoice, row.apkApp.componentName)
-        SingleIconActions(row, provenance, savedChoice?.sourceTitle, isPreservedPreference,
+        val savedTitle = if (os.kei.hyper.home.iconpack.AdaptiveEdit.from(savedChoice) != null) {
+          stringResource(R.string.adaptive_origin)
+        } else savedChoice?.sourceTitle
+        SingleIconActions(row, provenance, savedTitle, isPreservedPreference,
           if (confirmed && savedChoice.token == provenance.customSelection?.token)
             receipt?.resultFor(row.apkApp.userId, savedChoice.token, source?.revision) else null,
-          source?.shapedNames?.contains(row.app.packageName) == true,
+          source.hasAppliedShapedEdit(row),
           confirmed)
       }
       AppIconDetailRulesCard(provenance, darkTheme)
       if (row.installed) {
         AppIconDetailApkDiagnosticsCard(
-          comparison = {
+          comparison = { diag ->
             IconShapeInspection(row, originals, previews, mode)
-            AdaptiveIconEditor(model, row, savedChoice, isPreservedPreference)
+            if (diag.hasBackgroundLayer && diag.hasForegroundLayer) {
+              AdaptiveIconEditor(model, row, savedChoice, isPreservedPreference)
+            }
           },
           row = row,
           darkTheme = darkTheme,
