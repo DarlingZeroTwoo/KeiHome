@@ -2,6 +2,7 @@ package os.kei.hyper.home.ui.main
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -209,7 +210,12 @@ internal fun AppIconDetailSheet(
       }
       AppIconDetailSourceCard(row, source, provenance, activePackTitle, darkTheme)
       if (row.installed && row.app.hasLauncher && row.app.userId >= 0) {
-        SingleIconActions(row, provenance, savedChoice?.sourceTitle, isPreservedPreference)
+        val receipt by model.editReceipt.collectAsStateWithLifecycle()
+        SingleIconActions(row, provenance, savedChoice?.sourceTitle, isPreservedPreference,
+          receipt?.takeIf { it.selectionToken == provenance.customSelection?.token && it.selectionToken == savedChoice?.token &&
+            it.revision == source?.revision }?.result,
+          source?.shapedNames?.contains(row.app.packageName) == true,
+          savedChoice != null && source.confirmsEdit(savedChoice))
       }
       AppIconDetailRulesCard(provenance, darkTheme)
       if (row.installed) {
@@ -226,22 +232,35 @@ internal fun AppIconDetailSheet(
   }
 }
 
+private fun refreshFeedback(code: Int): Int = when (code) {
+  SingleIconRefresh.SENT -> R.string.browser_icon_sent
+  SingleIconRefresh.UNAVAILABLE -> R.string.browser_icon_unavailable
+  else -> R.string.browser_icon_timeout
+}
+
 @Composable
 private fun SingleIconActions(
   row: IconBrowserRow,
   provenance: AppIconProvenance,
   savedCustomTitle: String?,
   preserve: Boolean,
+  autoReceipt: Int?,
+  shaped: Boolean,
+  confirmed: Boolean,
 ) {
   val scope = rememberCoroutineScope()
   val context = LocalContext.current.applicationContext
-  var feedback by remember(row.key, savedCustomTitle, preserve, provenance) { mutableIntStateOf(0) }
+  var feedback by remember(row.key, savedCustomTitle, preserve, provenance, autoReceipt) {
+    mutableIntStateOf(if (autoReceipt == null) 0 else refreshFeedback(autoReceipt))
+  }
   val busy = feedback == R.string.browser_icon_sending
   val note = when {
     preserve && provenance.origin != IconOriginKind.PRESERVED_ORIGINAL -> stringResource(R.string.browser_icon_saved_keep)
     !preserve && provenance.origin == IconOriginKind.PRESERVED_ORIGINAL -> stringResource(R.string.browser_icon_saved_restore)
     !preserve && savedCustomTitle != null && provenance.customSelection == null ->
       stringResource(R.string.browser_icon_saved_custom, savedCustomTitle)
+    shaped && savedCustomTitle == null -> stringResource(R.string.browser_icon_removed_edit)
+    confirmed -> stringResource(R.string.browser_icon_matching_edit)
     else -> stringResource(R.string.browser_icon_refresh_hint)
   }
   GlassCard(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
@@ -255,11 +274,7 @@ private fun SingleIconActions(
           if (!busy) {
             feedback = R.string.browser_icon_sending
             scope.launch {
-              feedback = when (SingleIconRefresh.request(context, row.app.packageName, row.app.userId)) {
-                SingleIconRefresh.SENT -> R.string.browser_icon_sent
-                SingleIconRefresh.UNAVAILABLE -> R.string.browser_icon_unavailable
-                else -> R.string.browser_icon_timeout
-              }
+              feedback = refreshFeedback(SingleIconRefresh.request(context, row.app.packageName, row.app.userId))
             }
           }
         },

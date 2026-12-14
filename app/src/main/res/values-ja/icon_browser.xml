@@ -174,4 +174,10 @@
   <string name="adaptive_edit_pending">選択を更新しました。アイコンパックを再生成して適用してください。</string>
   <string name="adaptive_edit_failed">調整できません。詳細を開き直し、画像を確認してください。</string>
   <string name="adaptive_edit_publish">現在のパックを再生成してテーマに送る</string>
+  <string name="browser_icon_removed_edit">現在のパックには削除した形状設定が残っています。パックを再生成して適用してください。</string>
+  <string name="browser_icon_matching_edit">適用済みの形状とサイズは保存した設定と一致します。ホーム画面に古いアイコンが残っている場合は、下のボタンで更新できます。</string>
+  <string name="adaptive_origin">アプリの元のアイコンを調整</string>
+  <string name="adaptive_origin_value">%1$s · 前景のサイズ %2$d%%</string>
+  <string name="adaptive_origin_rule">アプリの元のレイヤーに個別の形状と前景サイズを適用しました。パック共通のマスクは使いません。</string>
+  <string name="adaptive_origin_unverified">適用中のパックにはカスタムアイコンがありますが、元の選択を確認できません。</string>
 </resources>

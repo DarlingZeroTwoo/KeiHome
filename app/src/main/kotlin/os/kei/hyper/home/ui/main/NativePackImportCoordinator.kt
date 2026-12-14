@@ -81,6 +81,7 @@ internal class NativePackImportCoordinator(
   ) -> String,
   private val disableMonetForNonMonetColorOs: () -> Unit,
   private val onRefreshAppliedIconTheme: () -> Unit = {},
+  private val onEditPrepared: (AppliedEditRefresh?, String) -> Unit = { _, _ -> },
 ) {
   private data class NativeReceiptVisibility(val observers: Int = 0, val generation: Long = 0)
   private data class ForegroundResumeState(val active: Boolean = false, val epoch: Long = 0L)
@@ -371,13 +372,14 @@ internal class NativePackImportCoordinator(
     original: IconPackDescriptor,
     includePalette: Boolean = true,
     appearanceOverride: IconPackAppearance? = null,
+    editRefresh: AppliedEditRefresh? = null,
   ) {
     if (_iconPacks.value.removing != null || _iconPacks.value.importing || _iconPacks.value.preparing) return
     if (original.source is IconPackSource.Generated) {
       if (_iconPacks.value.nativeImporting != null) return
       applePacks().generate(
         onReady = { fresh ->
-          importPreparedIconPack(fresh, includePalette, appearanceOverride, afterAppleGeneration = true)
+          importPreparedIconPack(fresh, includePalette, appearanceOverride, afterAppleGeneration = true, editRefresh = editRefresh)
         },
         onFailure = { error ->
           val selected = preferences.state.value
@@ -401,7 +403,7 @@ internal class NativePackImportCoordinator(
       )
       return
     }
-    importPreparedIconPack(original, includePalette, appearanceOverride)
+    importPreparedIconPack(original, includePalette, appearanceOverride, editRefresh = editRefresh)
   }
 
   private fun importPreparedIconPack(
@@ -409,6 +411,7 @@ internal class NativePackImportCoordinator(
     includePalette: Boolean,
     appearanceOverride: IconPackAppearance?,
     afterAppleGeneration: Boolean = false,
+    editRefresh: AppliedEditRefresh? = null,
   ) {
     if (_iconPacks.value.nativeImporting != null) return
     val service = FrameworkConnection.service.value ?: run {
@@ -476,6 +479,7 @@ internal class NativePackImportCoordinator(
           .putString("fingerprint", preparedFp)
           .apply()
         if (generation == nativeImportGeneration) {
+          onEditPrepared(editRefresh, handoff.token)
           inSessionPendingTokens += handoff.token
           submittedForegroundEpoch[handoff.token] = foregroundResume.value.epoch
           _iconPacks.update {
@@ -652,7 +656,7 @@ internal class NativePackImportCoordinator(
     return currentIconPackSource(active, theme.title, catalog, ownedColorOs, ::colorOsDisplayName)
   }
 
-  fun updateCurrentSystemFallback() {
+  fun updateCurrentSystemFallback(editRefresh: AppliedEditRefresh? = null) {
     val pack = currentFallbackSource() ?: return
     val active = runtime.value.report?.iconTheme?.localId
     val colorOs = pack.id.startsWith("coloros:")
@@ -663,6 +667,7 @@ internal class NativePackImportCoordinator(
       pack,
       includePalette = !colorOs || preferences.state.value.colorOsComponents[active] == true,
       appearanceOverride = appearance,
+      editRefresh = editRefresh,
     )
   }
 

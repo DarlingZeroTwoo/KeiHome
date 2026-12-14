@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import os.kei.hyper.home.R
+import os.kei.hyper.home.iconpack.AdaptiveEdit
 import os.kei.hyper.home.data.IconCapabilityStatus
 import os.kei.hyper.home.iconpack.IconMappingRule
 import os.kei.hyper.home.ui.components.Os4BadgePalette
@@ -51,6 +52,7 @@ internal fun AppIconDetailSourceCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
+        val edit = AdaptiveEdit.from(provenance.customSelection)
         val originAccent = originAccentColor(provenance.origin, darkTheme)
         val originBadgeTint = if (provenance.origin == IconOriginKind.APK_ORIGINAL ||
           provenance.origin == IconOriginKind.SYSTEM_FALLBACK
@@ -76,7 +78,8 @@ internal fun AppIconDetailSourceCard(
           )
           Text(
             when (provenance.origin) {
-              IconOriginKind.CUSTOM_ICON -> provenance.customSelection?.sourceTitle
+              IconOriginKind.CUSTOM_ICON -> if (edit != null) stringResource(R.string.adaptive_origin)
+                else provenance.customSelection?.sourceTitle
                 ?: stringResource(R.string.status_unknown)
               IconOriginKind.APK_MONET_ADAPTED -> stringResource(R.string.browser_origin_subtitle_apk_monet)
               IconOriginKind.PRESERVED_ORIGINAL, IconOriginKind.APK_ORIGINAL -> row.app.packageName
@@ -127,9 +130,11 @@ internal fun AppIconDetailSourceCard(
           DetailKeyValueRow(stringResource(R.string.browser_detail_active_pack), activePackTitle)
         }
         provenance.customSelection?.let { custom ->
+          val edit = AdaptiveEdit.from(custom)
           DetailKeyValueRow(
             stringResource(R.string.browser_detail_custom_source),
-            "${custom.sourceTitle} · ${custom.sourceEntry}",
+            if (edit == null) "${custom.sourceTitle} · ${custom.sourceEntry}"
+            else stringResource(R.string.adaptive_origin_value, stringResource(edit.shape.labelRes()), edit.percent),
           )
         }
         provenance.matchedNativeName?.let { matched ->
@@ -302,10 +307,11 @@ private fun TriggeredRuleItem(
   })
   val description = when (rule) {
     KeiHomeTriggeredRule.PRESERVED_ORIGINAL -> stringResource(R.string.browser_rule_preserved_desc)
-    KeiHomeTriggeredRule.CUSTOM_ICON_REPLACEMENT -> stringResource(
-      R.string.browser_rule_custom_desc,
-      provenance.customSelection?.sourceTitle ?: stringResource(R.string.status_unknown),
-    )
+    KeiHomeTriggeredRule.CUSTOM_ICON_REPLACEMENT -> when {
+      AdaptiveEdit.from(provenance.customSelection) != null -> stringResource(R.string.adaptive_origin_rule)
+      provenance.customSelection == null -> stringResource(R.string.adaptive_origin_unverified)
+      else -> stringResource(R.string.browser_rule_custom_desc, provenance.customSelection.sourceTitle)
+    }
     KeiHomeTriggeredRule.EXTRA_ICON_COMPLETION -> stringResource(R.string.browser_rule_extra_desc)
     KeiHomeTriggeredRule.RECOMMENDED_MAPPING -> stringResource(
       R.string.browser_rule_recommended_mapping_desc,

@@ -174,4 +174,10 @@
   <string name="adaptive_edit_pending">已更新选择。请重新生成并应用图标包。</string>
   <string name="adaptive_edit_failed">无法完成调整，请重新打开详情并检查图标资源。</string>
   <string name="adaptive_edit_publish">重新生成当前图标包并发送到主题壁纸</string>
+  <string name="browser_icon_removed_edit">当前图标包还在使用已移除的形状设置。请重新生成并应用图标包。</string>
+  <string name="browser_icon_matching_edit">已应用的形状和大小与保存的选择一致。若桌面仍显示旧图标，可在下方刷新。</string>
+  <string name="adaptive_origin">应用原图调整</string>
+  <string name="adaptive_origin_value">%1$s · 前景大小 %2$d%%</string>
+  <string name="adaptive_origin_rule">从应用原图的独立图层生成，使用单独设置的形状和前景大小，跳过图标包的统一蒙版。</string>
+  <string name="adaptive_origin_unverified">已应用的图标包包含自定义图标，当前保存的选择与它不匹配或已移除。</string>
 </resources>

@@ -47,20 +47,27 @@ internal fun AdaptiveIconEditor(
   val scope = rememberCoroutineScope()
   var expanded by rememberSaveable(row.key) { mutableStateOf(false) }
   var feedback by rememberSaveable(row.key) { mutableIntStateOf(0) }
-  if (feedback != 0) Text(stringResource(feedback), style = MiuixTheme.textStyles.footnote1,
+  val current by model.browserSource.collectAsStateWithLifecycle()
+  val confirmed = selection != null && current.confirmsEdit(selection)
+  val removed = selection == null && current?.shapedNames?.contains(row.app.packageName) == true
+  if (feedback != 0 && (!confirmed || feedback == R.string.adaptive_edit_failed)) Text(stringResource(feedback), style = MiuixTheme.textStyles.footnote1,
     color = if (feedback == R.string.adaptive_edit_failed) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary)
   val packs by model.iconPacks.collectAsStateWithLifecycle()
   val enabled = state.ready && !state.busy && !packs.preparing && !packs.importing && packs.nativeImporting == null
   if (!expanded) {
     TextButton(stringResource(R.string.adaptive_edit_open), modifier = Modifier.fillMaxWidth(),
       onClick = { expanded = true; feedback = 0 })
-    if (saved != null || feedback == R.string.adaptive_edit_pending) {
+    if (!confirmed && (saved != null || removed || feedback == R.string.adaptive_edit_pending)) {
       val runtime by model.runtime.collectAsStateWithLifecycle()
       val active = model.currentFallbackSource(runtime.report?.iconTheme, packs)
       if (active != null) {
         TextButton(stringResource(R.string.adaptive_edit_publish), modifier = Modifier.fillMaxWidth(),
           enabled = enabled, onClick = {
-            if (model.currentFallbackSource()?.id == active.id) model.updateCurrentSystemFallback()
+            if (model.currentFallbackSource()?.id == active.id) {
+              if (selection != null && saved != null) {
+                model.publishEditedIcon(AppliedEditRefresh(selection, row.apkApp.userId, current?.revision))
+              } else model.updateCurrentSystemFallback()
+            }
           })
       }
     }
@@ -80,11 +87,7 @@ internal fun AdaptiveIconEditor(
     color = MiuixTheme.colorScheme.onSurfaceSecondary)
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     AdaptiveShape.entries.forEach { item ->
-      val label = stringResource(when (item) {
-        AdaptiveShape.SYSTEM -> R.string.adaptive_edit_system
-        AdaptiveShape.HYPER -> R.string.adaptive_edit_hyper
-        AdaptiveShape.CIRCLE -> R.string.adaptive_edit_circle
-      })
+      val label = stringResource(item.labelRes())
       TextButton(if (shape == item) "✓ $label" else label,
         modifier = Modifier.weight(1f).testTag("icon.edit.$item"), enabled = !state.busy,
         onClick = { shape = item })
@@ -117,4 +120,10 @@ internal fun AdaptiveIconEditor(
   }
   if (saved != null) TextButton(stringResource(R.string.adaptive_edit_remove),
     modifier = Modifier.fillMaxWidth(), enabled = enabled, onClick = { commit(true) })
+}
+
+internal fun AdaptiveShape.labelRes(): Int = when (this) {
+  AdaptiveShape.SYSTEM -> R.string.adaptive_edit_system
+  AdaptiveShape.HYPER -> R.string.adaptive_edit_hyper
+  AdaptiveShape.CIRCLE -> R.string.adaptive_edit_circle
 }

@@ -22,6 +22,35 @@ import os.kei.hyper.home.iconpack.StoredIconPack
 import os.kei.hyper.home.iconpack.SystemIconFallbackManifest
 
 class AppIconProvenanceTest {
+  @Test fun autoRefreshRequiresTheNewAppliedArchiveAndTheExactEditReceipt() {
+    val pkg = "os.test.a"
+    val item = CustomIconSelection(pkg, "A", os.kei.hyper.home.iconpack.AdaptiveEdit.SOURCE,
+      "Original", "CIRCLE:79", "choice", "a".repeat(64), 42)
+    val refresh = AppliedEditRefresh(item, 0, "before")
+    val result = os.kei.hyper.home.status.NativeIconImportReport("request", 0, "source", "IMPORTED", "local")
+    val current = browserSource(listOf(pkg), generation = IconGenerationManifest(customIconIdentity = "b".repeat(64)))
+      .copy(mappingProvenancePresent = true, customDigests = mapOf(pkg to item.digest),
+        customAppliedNames = setOf(pkg), shapedNames = setOf(pkg))
+    fun matches(target: AppliedEditRefresh = refresh, source: IconBrowserSource? = current,
+      receipt: os.kei.hyper.home.status.NativeIconImportReport? = result) =
+      target.matches("request", receipt, 0, "local", "rev", source)
+    assertTrue(matches())
+    assertFalse(matches(refresh.copy(previousRevision = "rev")))
+    assertFalse(matches(refresh.copy(serial = -1)))
+    assertFalse(matches(refresh.copy(selection = item.copy(sourceId = "other"))))
+    assertFalse(matches(source = null))
+    assertFalse(matches(source = current.copy(shapedNames = emptySet())))
+    assertFalse(matches(source = current.copy(entries = emptyMap())))
+    assertFalse(matches(source = current.copy(revision = "other")))
+    assertFalse(matches(source = current.copy(customDigests = mapOf(pkg to "c".repeat(64)))))
+    assertFalse(matches(source = current.copy(customAppliedNames = emptySet())))
+    assertFalse(matches(receipt = null))
+    assertFalse(matches(receipt = result.copy(token = "unrelated")))
+    assertFalse(matches(receipt = result.copy(status = "UNCERTAIN")))
+    assertFalse(matches(receipt = result.copy(userId = 10)))
+    assertFalse(matches(receipt = result.copy(localId = "another")))
+  }
+
   @Test fun localChangesDoNotRelabelAnUnrelatedPublishedChoice() {
     val a = CustomIconSelection("os.test.a", "A", "id", "source", "art", "token", "a".repeat(64), 42)
     val b = a.copy(packageName = "os.test.b", digest = "b".repeat(64))

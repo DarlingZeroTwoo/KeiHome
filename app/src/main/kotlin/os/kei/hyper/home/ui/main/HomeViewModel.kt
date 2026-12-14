@@ -18,6 +18,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -314,6 +315,7 @@ internal class HomeViewModel(application: Application) : AndroidViewModel(applic
     },
     disableMonetForNonMonetColorOs = monetController::disableForNonMonetColorOs,
     onRefreshAppliedIconTheme = ::refreshAppliedIconTheme,
+    onEditPrepared = ::observeEditedIcon,
   )
 
   val iconPacks: StateFlow<IconPacksUiState> get() = packImportCoordinator.iconPacks
@@ -747,6 +749,31 @@ internal class HomeViewModel(application: Application) : AndroidViewModel(applic
   ): IconPackDescriptor? = packImportCoordinator.currentFallbackSource(theme, catalog, ownedColorOs)
 
   fun updateCurrentSystemFallback() = packImportCoordinator.updateCurrentSystemFallback()
+
+  private var editRefreshJob: Job? = null
+  data class EditReceipt(val selectionToken: String, val revision: String, val result: Int)
+  private val _editReceipt = MutableStateFlow<EditReceipt?>(null)
+  val editReceipt = _editReceipt.asStateFlow()
+
+  fun publishEditedIcon(edit: AppliedEditRefresh) {
+    packImportCoordinator.updateCurrentSystemFallback(edit)
+  }
+
+  private fun observeEditedIcon(edit: AppliedEditRefresh?, token: String) {
+    editRefreshJob?.cancel()
+    _editReceipt.value = null
+    if (edit == null) return
+    editRefreshJob = viewModelScope.launch {
+      val result = try {
+        edit.dispatchOnce(getApplication(), token, runtime, browserSource)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        null
+      } ?: return@launch
+      _editReceipt.value = EditReceipt(edit.selection.token, result.first, result.second)
+    }
+  }
 
   fun recheckNativeIconImport() = packImportCoordinator.recheckNativeIconImport()
 
