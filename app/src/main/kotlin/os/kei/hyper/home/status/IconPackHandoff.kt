@@ -694,7 +694,6 @@ internal object IconPackHandoffs {
                 val shieldResult = ForeignTelegramAliases.build(
                   paths = overlayPaths.asSequence(),
                   targets = foreignCandidates + collidingPreserved,
-                  nativeLayers = isNative,
                   check = { caller.ensureActive() },
                   read = { path ->
                     overlay.read(path, os.kei.hyper.home.iconpack.CustomIconResources.MAX_BYTES) { caller.ensureActive() }

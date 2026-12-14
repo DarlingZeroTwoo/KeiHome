@@ -1,7 +1,5 @@
 package os.kei.hyper.home.iconpack
 
-import java.util.zip.ZipFile
-
 /** Static lookup and MAML use different filenames for a launcher class outside its APK namespace. */
 internal object ForeignTelegramAliases {
   data class ShieldResult(
@@ -11,27 +9,8 @@ internal object ForeignTelegramAliases {
   )
 
   fun build(
-    archive: ZipFile,
-    targets: List<IconPackComponent>,
-    nativeLayers: Boolean,
-    check: () -> Unit,
-    original: (IconPackComponent, dark: Boolean) -> ByteArray?,
-  ): ShieldResult =
-    build(
-      paths = archive.entries().asSequence().filterNot { it.isDirectory }.map { it.name },
-      targets = targets,
-      nativeLayers = nativeLayers,
-      check = check,
-      read = { path ->
-        archive.getInputStream(archive.getEntry(path)).use { it.readNBytes(CustomIconResources.MAX_BYTES + 1) }
-      },
-      original = original,
-    )
-
-  fun build(
     paths: Sequence<String>,
     targets: List<IconPackComponent>,
-    nativeLayers: Boolean,
     check: () -> Unit,
     read: (String) -> ByteArray,
     original: (IconPackComponent, dark: Boolean) -> ByteArray?,
@@ -115,17 +94,9 @@ internal object ForeignTelegramAliases {
           val pkgNight = flatPng(packageResources, true, read)
             ?.takeIf { NativeDayNightIcon.pngSize(it) == NativeDayNightIcon.pngSize(pkgDay) }
             ?: if (packageResources.isEmpty()) night else pkgDay
-          // Keep flat fallbacks byte-identical to fancy_icons/$pkg/day.png & night.png so
-          // GeneratedNativeIconValidator never rejects mismatched sizes or bytes.
-          val entries = NativeDayNightIcon.entries(pkg, pkgDay, pkgNight)
-          putAll(entries)
-          if (nativeLayers) {
-            val root = "layer_animating_icons/$pkg"
-            put("$root/config.xml", CONFIG)
-            put("$root/0/quiet/quietImage.png", pkgDay)
-            put("nightmode/$root/config.xml", CONFIG)
-            put("nightmode/$root/0/quiet/quietImage.png", pkgNight)
-          }
+          // Complete artwork uses the icon viewport. A synthetic adaptive layer would
+          // expand it into the framework overscan area and crop it a second time.
+          putAll(NativeDayNightIcon.entries(pkg, pkgDay, pkgNight))
           if (fromOriginal) shieldedOriginal += pkg else shieldedAuthored += pkg
         }
       }
@@ -151,11 +122,4 @@ internal object ForeignTelegramAliases {
     val bytes = read(path)
     return bytes.takeIf { runCatching { NativeDayNightIcon.pngSize(it) }.isSuccess }
   }
-
-  private val CONFIG = """
-    <Config><Variables>
-      <Variable name="layer0" type="string" value="0"/>
-      <Variable name="layer_only_quiet0" type="string" value="true"/>
-    </Variables></Config>
-  """.trimIndent().toByteArray(Charsets.UTF_8)
 }
